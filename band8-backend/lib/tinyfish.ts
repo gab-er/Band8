@@ -90,7 +90,7 @@ const FLOW_ANALYSIS_GOAL =
     ),
   ].join(" ");
 
-const MAX_FLOW_RUN_DURATION_MS = 90 * 1000;
+const MAX_FLOW_RUN_DURATION_MS = 5 * 60 * 1000;
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
