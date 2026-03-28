@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createInspection } from "@/lib/api";
-import { getLastSession, saveLastSession } from "@/lib/storage";
+import { getInspectionIndex, getLastSession, saveLastSession } from "@/lib/storage";
 
 export function PopupApp() {
   const [url, setUrl] = useState("");
@@ -8,6 +8,7 @@ export function PopupApp() {
   const [error, setError] = useState<string | null>(null);
   const [lastJobId, setLastJobId] = useState<string | null>(null);
   const [lastUrl, setLastUrl] = useState<string | null>(null);
+  const [checkedCount, setCheckedCount] = useState(0);
 
   useEffect(() => {
     void (async () => {
@@ -20,6 +21,11 @@ export function PopupApp() {
         setLastJobId(session.jobId);
         setLastUrl(session.url);
       }
+
+      const inspectionIndex = await getInspectionIndex();
+      setCheckedCount(
+        new Set(Object.values(inspectionIndex).map((record) => record.normalizedUrl)).size,
+      );
 
       const activeTabUrl = tabs[0]?.url;
 
@@ -116,6 +122,9 @@ export function PopupApp() {
         <h2 className="section-title">Quick access</h2>
         <p className="muted">
           Right-click any link on the page and choose <strong>Inspect with Band8</strong>.
+        </p>
+        <p className="muted small">
+          Checked by Band8: {checkedCount} stored link {checkedCount === 1 ? "label" : "labels"}
         </p>
         <button
           className="secondary-button"

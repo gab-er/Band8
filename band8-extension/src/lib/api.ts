@@ -1,5 +1,9 @@
 import { API_BASE_URL } from "@/lib/config";
-import type { CreateInspectionResponse, InspectionJobResponse } from "@/types";
+import type {
+  CreateInspectionResponse,
+  InspectionJobResponse,
+  ReportSubmissionResponse,
+} from "@/types";
 
 async function parseJson<T>(response: Response): Promise<T> {
   if (!response.ok) {
@@ -25,4 +29,16 @@ export async function createInspection(url: string) {
 export async function getInspection(jobId: string) {
   const response = await fetch(`${API_BASE_URL}/api/inspect/${jobId}`);
   return parseJson<InspectionJobResponse>(response);
+}
+
+export async function submitSecurityReport(jobId: string) {
+  const response = await fetch(`${API_BASE_URL}/api/report`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ jobId }),
+  });
+
+  return parseJson<ReportSubmissionResponse>(response);
 }

@@ -22,6 +22,11 @@ export function ReportCard({ report }: ReportCardProps) {
         <div className={`verdict-badge ${verdictTone}`}>{report.confidence} confidence</div>
       </div>
 
+      <p className="panel-kicker">
+        {report.verdict === "Safe"
+          ? "Band8 inspected this link safely in a remote browser."
+          : "This link looks suspicious because…"}
+      </p>
       <p className="summary">{report.summary}</p>
 
       <div className="report-grid">

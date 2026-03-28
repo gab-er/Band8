@@ -1,4 +1,4 @@
-import type { InspectionJob, InspectionStatus, TinyFishRunState } from "@/lib/types";
+import type { InspectionJob, InspectionStatus, InspectionStep, TinyFishRunState } from "@/lib/types";
 
 type JobStore = Map<string, InspectionJob>;
 
@@ -24,12 +24,15 @@ export function createJob(inputUrl: string, normalizedUrl: string): InspectionJo
     jobId: crypto.randomUUID(),
     inputUrl,
     normalizedUrl,
+    finalUrl: null,
     status: "queued",
+    streamingUrl: null,
+    steps: [],
+    reported: false,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     error: null,
     report: null,
-    streamingUrl: null,
     tinyfishRunId: null,
     tinyfishState: null,
   };
@@ -50,7 +53,10 @@ export function updateJob(
       | "status"
       | "error"
       | "report"
+      | "finalUrl"
       | "streamingUrl"
+      | "steps"
+      | "reported"
       | "tinyfishRunId"
       | "tinyfishState"
     >
@@ -73,20 +79,35 @@ export function updateJob(
 
 export function markJobRunning(
   jobId: string,
-  details: { streamingUrl?: string | null; tinyfishRunId?: string | null; tinyfishState?: TinyFishRunState | null } = {},
+  details: {
+    streamingUrl?: string | null;
+    tinyfishRunId?: string | null;
+    tinyfishState?: TinyFishRunState | null;
+    steps?: InspectionStep[];
+  } = {},
 ) {
   return updateJob(jobId, {
     status: "running" satisfies InspectionStatus,
     streamingUrl: details.streamingUrl ?? null,
+    steps: details.steps ?? [],
     tinyfishRunId: details.tinyfishRunId ?? null,
     tinyfishState: details.tinyfishState ?? "running",
   });
 }
 
-export function completeJob(jobId: string, report: InspectionJob["report"]) {
+export function completeJob(
+  jobId: string,
+  payload: {
+    report: InspectionJob["report"];
+    finalUrl?: string | null;
+    steps?: InspectionStep[];
+  },
+) {
   return updateJob(jobId, {
     status: "completed",
-    report,
+    report: payload.report,
+    finalUrl: payload.finalUrl ?? payload.report?.finalUrl ?? null,
+    steps: payload.steps ?? [],
     error: null,
     tinyfishState: "completed",
   });
@@ -97,6 +118,12 @@ export function failJob(jobId: string, error: string, tinyfishState: TinyFishRun
     status: "failed",
     error,
     tinyfishState,
+  });
+}
+
+export function markJobReported(jobId: string) {
+  return updateJob(jobId, {
+    reported: true,
   });
 }
 

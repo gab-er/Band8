@@ -35,3 +35,21 @@ chrome.contextMenus.onClicked.addListener((info) => {
 
   void chrome.tabs.create({ url: resultsUrl });
 });
+
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== "local" || !changes["band8:inspection-results"]) {
+    return;
+  }
+
+  void chrome.tabs.query({}).then((tabs) => {
+    tabs.forEach((tab) => {
+      if (!tab.id) {
+        return;
+      }
+
+      void chrome.tabs.sendMessage(tab.id, {
+        type: "band8:refresh-badges",
+      }).catch(() => undefined);
+    });
+  });
+});

@@ -11,6 +11,13 @@ export type RiskVerdict = "Safe" | "Suspicious" | "High Risk";
 
 export type ConfidenceLevel = "Low" | "Medium" | "High";
 
+export type InspectionStepStatus =
+  | "pending"
+  | "running"
+  | "completed"
+  | "failed"
+  | "cancelled";
+
 export type HeuristicFindings = {
   isShortener: boolean;
   hasSuspiciousTld: boolean;
@@ -39,6 +46,19 @@ export type TinyFishFindings = {
   suspiciousPermissionPrompts: string[];
 };
 
+export type InspectionStep = {
+  id: string;
+  index: number;
+  title: string;
+  action: string;
+  status: InspectionStepStatus;
+  url: string | null;
+  screenshotUrl: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  summary: string;
+};
+
 export type InspectionReport = {
   inputUrl: string;
   normalizedUrl: string;
@@ -56,12 +76,15 @@ export type InspectionJob = {
   jobId: string;
   inputUrl: string;
   normalizedUrl: string;
+  finalUrl: string | null;
   status: InspectionStatus;
+  streamingUrl: string | null;
+  steps: InspectionStep[];
+  reported: boolean;
   createdAt: string;
   updatedAt: string;
   error: string | null;
   report: InspectionReport | null;
-  streamingUrl: string | null;
   tinyfishRunId: string | null;
   tinyfishState: TinyFishRunState | null;
 };
@@ -72,6 +95,7 @@ export type TinyFishRunResult = {
   streamingUrl: string | null;
   finalUrl: string | null;
   findings: TinyFishFindings;
+  steps: InspectionStep[];
   error?: string | null;
 };
 
@@ -93,4 +117,20 @@ export const DEFAULT_TINYFISH_FINDINGS: TinyFishFindings = {
   redirectChain: [],
   urgentLanguageIndicators: [],
   suspiciousPermissionPrompts: [],
+};
+
+export type SecurityReport = {
+  jobId: string;
+  inputUrl: string;
+  normalizedUrl: string;
+  finalUrl?: string | null;
+  verdict: RiskVerdict;
+  confidence: ConfidenceLevel;
+  summary: string;
+  reasons: string[];
+  checkedAt: string;
+  heuristics: Record<string, unknown>;
+  tinyfishFindings: Record<string, unknown>;
+  steps: InspectionStep[];
+  stepCount: number;
 };

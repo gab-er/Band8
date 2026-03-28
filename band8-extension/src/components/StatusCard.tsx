@@ -4,6 +4,7 @@ type StatusCardProps = {
   status: InspectionStatus;
   normalizedUrl?: string;
   streamingUrl?: string | null;
+  reported?: boolean;
   error?: string | null;
 };
 
@@ -18,6 +19,7 @@ export function StatusCard({
   status,
   normalizedUrl,
   streamingUrl,
+  reported,
   error,
 }: StatusCardProps) {
   return (
@@ -27,9 +29,9 @@ export function StatusCard({
       <p className="muted">
         {status === "queued" && "Band8 has queued the remote inspection."}
         {status === "running" &&
-          "TinyFish is inspecting the URL in a read-only remote browser."}
+          "Band8 inspected this link safely in a remote browser and is still gathering evidence."}
         {status === "completed" &&
-          "Band8 finished the inspection and generated an explainable verdict."}
+          "Inspection complete. Band8 generated an explainable verdict and saved it for link annotations."}
         {status === "failed" &&
           "The inspection did not complete. Review the error below before retrying."}
       </p>
@@ -43,6 +45,12 @@ export function StatusCard({
         <div className="detail-row">
           <span>Live stream</span>
           <code>{streamingUrl}</code>
+        </div>
+      ) : null}
+      {reported ? (
+        <div className="detail-row">
+          <span>Reported</span>
+          <code>Sent to security workflow</code>
         </div>
       ) : null}
       {error ? <p className="error-callout">{error}</p> : null}

@@ -248,12 +248,55 @@ code {
   color: var(--danger);
 }
 
+.success-callout {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(31, 135, 88, 0.12);
+  color: var(--safe);
+}
+
+.inline-callout {
+  display: inline-flex;
+  align-items: center;
+}
+
 .stream-header,
 .report-header {
   display: flex;
   gap: 18px;
   align-items: flex-start;
   justify-content: space-between;
+}
+
+.toolbar-row,
+.action-row,
+.tab-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.tab-row {
+  justify-content: flex-start;
+}
+
+.tab-button {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--muted);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tab-active {
+  background: rgba(14, 139, 114, 0.12);
+  color: var(--accent-strong);
+  border-color: rgba(14, 139, 114, 0.26);
 }
 
 .stream-frame {
@@ -276,6 +319,12 @@ code {
 .report-shell {
   display: grid;
   gap: 18px;
+}
+
+.panel-kicker {
+  margin: 0;
+  color: var(--accent-strong);
+  font-weight: 700;
 }
 
 .report-title {
@@ -327,6 +376,57 @@ code {
   color: var(--safe);
 }
 
+.replay-shell {
+  margin-top: 18px;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.8fr);
+}
+
+.replay-stage,
+.replay-sidebar {
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.replay-image {
+  width: 100%;
+  display: block;
+  border-radius: 22px;
+}
+
+.replay-sidebar {
+  padding: 18px;
+}
+
+.timeline-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.timeline-item {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  text-align: left;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+  color: var(--text);
+}
+
+.timeline-item span {
+  color: var(--muted);
+}
+
+.timeline-active {
+  border-color: rgba(14, 139, 114, 0.3);
+  background: rgba(14, 139, 114, 0.09);
+}
+
 @media (max-width: 760px) {
   .results-shell {
     padding: 18px 12px 48px;
@@ -334,11 +434,16 @@ code {
 
   .hero-strip,
   .stream-header,
-  .report-header {
+  .report-header,
+  .toolbar-row {
     flex-direction: column;
   }
 
   .stream-frame {
     min-height: 420px;
+  }
+
+  .replay-shell {
+    grid-template-columns: 1fr;
   }
 }

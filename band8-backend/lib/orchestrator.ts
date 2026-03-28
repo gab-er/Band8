@@ -23,11 +23,12 @@ export async function runInspectionJob(jobId: string) {
       jobId,
       url: normalizedUrl,
       heuristics: initialHeuristics,
-      onProgress: ({ runId, state, streamingUrl }) => {
+      onProgress: ({ runId, state, streamingUrl, steps }) => {
         markJobRunning(jobId, {
           tinyfishRunId: runId,
           tinyfishState: state,
           streamingUrl,
+          steps,
         });
       },
     });
@@ -55,6 +56,9 @@ export async function runInspectionJob(jobId: string) {
     });
 
     completeJob(jobId, {
+      finalUrl: tinyfishResult.finalUrl,
+      steps: tinyfishResult.steps,
+      report: {
       inputUrl: job.inputUrl,
       normalizedUrl,
       finalUrl: tinyfishResult.finalUrl,
@@ -65,6 +69,7 @@ export async function runInspectionJob(jobId: string) {
       heuristics: mergedHeuristics,
       tinyfishFindings: tinyfishResult.findings,
       timestamp: new Date().toISOString(),
+      },
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Inspection failed.";

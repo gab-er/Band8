@@ -20,7 +20,10 @@ export async function GET(
   return jsonWithCors({
     jobId: job.jobId,
     status: job.status,
+    finalUrl: job.finalUrl,
     streamingUrl: job.streamingUrl,
+    steps: job.steps,
+    reported: job.reported,
     report: job.report,
     error: job.error,
   });
