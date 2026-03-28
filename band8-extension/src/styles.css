@@ -138,6 +138,55 @@ code {
   box-shadow: 0 0 0 3px rgba(14, 139, 114, 0.12);
 }
 
+.toggle-card {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.68);
+}
+
+.toggle-disabled {
+  opacity: 0.65;
+}
+
+.toggle-label {
+  margin: 0 0 6px;
+  font-weight: 700;
+}
+
+.toggle-switch {
+  position: relative;
+  width: 58px;
+  height: 32px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(33, 26, 21, 0.16);
+  cursor: pointer;
+}
+
+.toggle-switch-on {
+  background: linear-gradient(135deg, var(--accent) 0%, #18aa87 100%);
+}
+
+.toggle-thumb {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: white;
+  transition: transform 160ms ease;
+}
+
+.toggle-switch-on .toggle-thumb {
+  transform: translateX(26px);
+}
+
 .primary-button,
 .secondary-button {
   border: none;
@@ -204,6 +253,11 @@ code {
   color: var(--warning);
 }
 
+.status-pending {
+  background: rgba(215, 125, 31, 0.12);
+  color: var(--warning);
+}
+
 .status-running {
   background: rgba(14, 139, 114, 0.12);
   color: var(--accent-strong);
@@ -215,6 +269,11 @@ code {
 }
 
 .status-failed {
+  background: rgba(188, 71, 56, 0.12);
+  color: var(--danger);
+}
+
+.status-cancelled {
   background: rgba(188, 71, 56, 0.12);
   color: var(--danger);
 }
@@ -308,12 +367,55 @@ code {
   background: #0f1826;
 }
 
+.stream-switcher {
+  display: grid;
+  gap: 12px;
+}
+
+.stream-country-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.stream-country-button {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.76);
+  color: var(--muted);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.stream-country-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.stream-country-active {
+  border-color: rgba(14, 139, 114, 0.35);
+  background: rgba(14, 139, 114, 0.12);
+  color: var(--accent-strong);
+}
+
 .stream-placeholder {
   margin-top: 18px;
   padding: 28px;
   border-radius: 22px;
   background: rgba(33, 26, 21, 0.05);
   color: var(--muted);
+}
+
+.geo-progress-grid,
+.geo-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.geo-progress-card {
+  background: rgba(255, 255, 255, 0.62);
 }
 
 .report-shell {
@@ -427,6 +529,72 @@ code {
   background: rgba(14, 139, 114, 0.09);
 }
 
+.compact-list {
+  gap: 6px;
+}
+
+.geo-analysis-shell {
+  display: grid;
+  gap: 18px;
+}
+
+.geo-banner {
+  display: grid;
+  gap: 12px;
+}
+
+.geo-banner-alert {
+  border-color: rgba(215, 125, 31, 0.28);
+  background: rgba(255, 246, 230, 0.92);
+}
+
+.geo-banner-calm {
+  border-color: rgba(31, 135, 88, 0.22);
+  background: rgba(246, 255, 249, 0.92);
+}
+
+.geo-card {
+  display: grid;
+  gap: 14px;
+}
+
+.geo-card-header {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.geo-card-header h3 {
+  margin: 0;
+}
+
+.geo-shot {
+  min-height: 180px;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.geo-shot img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.json-block {
+  margin: 0;
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(33, 26, 21, 0.05);
+  color: var(--muted);
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 @media (max-width: 760px) {
   .results-shell {
     padding: 18px 12px 48px;
@@ -445,5 +613,11 @@ code {
 
   .replay-shell {
     grid-template-columns: 1fr;
+  }
+
+  .toggle-card,
+  .geo-card-header {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }

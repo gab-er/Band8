@@ -1,8 +1,12 @@
 export type InspectionStatus = "queued" | "running" | "completed" | "failed";
 
+export type InspectionMode = "standard" | "multi_location";
+
 export type RiskVerdict = "Safe" | "Suspicious" | "High Risk";
 
 export type ConfidenceLevel = "Low" | "Medium" | "High";
+
+export type SupportedCountry = "US" | "GB" | "CA" | "DE" | "FR" | "JP" | "AU";
 
 export type InspectionStepStatus =
   | "pending"
@@ -52,6 +56,34 @@ export type InspectionStep = {
   summary: string;
 };
 
+export type GeoInspectionResult = {
+  country: SupportedCountry;
+  runId: string;
+  status: InspectionStepStatus;
+  streamingUrl: string | null;
+  finalUrl: string | null;
+  pageTitle: string | null;
+  visibleTextSummary: string | null;
+  requestedCredentials: boolean;
+  requestedPayment: boolean;
+  requestedPermissions: boolean;
+  requestedDownload: boolean;
+  redirectCount: number;
+  redirectChain: string[];
+  screenshotBase64: string | null;
+  reasons: string[];
+  steps: InspectionStep[];
+  error: string | null;
+};
+
+export type GeoDiffReport = {
+  geoVarianceDetected: boolean;
+  varianceReasons: string[];
+  countriesCompared: SupportedCountry[];
+  suspiciousCountries: SupportedCountry[];
+  comparisonSummary: string;
+};
+
 export type InspectionReport = {
   inputUrl: string;
   normalizedUrl: string;
@@ -68,9 +100,13 @@ export type InspectionReport = {
 export type InspectionJobResponse = {
   jobId: string;
   status: InspectionStatus;
+  multiLocation: boolean;
+  mode: InspectionMode;
   finalUrl: string | null;
   streamingUrl: string | null;
   steps: InspectionStep[];
+  geoResults: GeoInspectionResult[] | null;
+  geoDiff: GeoDiffReport | null;
   reported: boolean;
   report: InspectionReport | null;
   error: string | null;
@@ -79,12 +115,15 @@ export type InspectionJobResponse = {
 export type CreateInspectionResponse = {
   jobId: string;
   status: InspectionStatus;
+  multiLocation: boolean;
+  mode: InspectionMode;
 };
 
 export type StoredInspectionSession = {
   jobId: string;
   url: string;
   status: InspectionStatus;
+  multiLocation?: boolean;
   updatedAt: string;
 };
 

@@ -11,9 +11,10 @@ Band8 is an MVP Chrome extension plus Next.js backend for safely inspecting susp
 
 1. The user pastes a URL into the popup or right-clicks a link and chooses `Inspect with Band8`.
 2. The extension creates an inspection job through `POST /api/inspect`.
-3. The backend runs deterministic heuristics, starts a TinyFish async automation run, and exposes a live stream URL while the job is active.
-4. When the run finishes, the backend combines TinyFish findings with heuristics and asks OpenAI for a structured, explainable verdict.
-5. The extension polls `GET /api/inspect/:jobId`, renders the live stream and final report, stores completed inspections locally, labels matching links on pages, and supports replay plus reporting.
+3. The backend runs deterministic heuristics, starts a TinyFish remote browser inspection, and exposes a live stream URL while the job is active.
+4. When the optional multi-location toggle is on, Band8 runs the same inspection in parallel through the default TinyFish proxy countries `US`, `GB`, `JP`, and `AU`.
+5. When the run finishes, the backend combines TinyFish findings with heuristics and asks OpenAI for a structured, explainable verdict.
+6. The extension polls `GET /api/inspect/:jobId`, renders the live stream and final report, stores completed inspections locally, labels matching links on pages, and supports replay plus reporting.
 
 ## Local setup
 
@@ -54,6 +55,7 @@ npm run build:extension
 - `OPENAI_MODEL`: Optional. Defaults to `gpt-4.1-mini`.
 - `TINYFISH_API_BASE_URL`: Optional. Defaults to `https://agent.tinyfish.ai`.
 - `TINYFISH_API_KEY`: Required for live TinyFish calls. Sent in the `X-API-Key` header. If absent, the backend uses a local mock TinyFish adapter for the MVP.
+- `TINYFISH_DEBUG_LOGS`: Optional. Set to `true` to print TinyFish SSE events and parsed replay fields in the backend console while debugging replay issues.
 - `BAND8_PUBLIC_BASE_URL`: Optional. Defaults to `http://localhost:3000` and is used for fallback stream URLs.
 - `SLACK_WEBHOOK_URL`: Optional. If set, `POST /api/report` sends evidence bundles to Slack. If absent, Band8 stores reports in the in-memory demo log exposed by `GET /api/reports`.
 
@@ -64,7 +66,8 @@ npm run build:extension
 ## Notes
 
 - The job store is intentionally in-memory for the MVP.
-- The TinyFish client now targets the documented TinyFish async automation endpoints and polls run status for `streaming_url` and final results.
+- The TinyFish client now targets TinyFish remote browser automation with `stealth` mode enabled and, for multi-location scans, proxy geographies limited to the supported MVP set: `US`, `GB`, `CA`, `DE`, `FR`, `JP`, `AU`.
+- The multi-location toggle currently uses the default comparison set `US`, `GB`, `JP`, `AU`.
 - The extension results page is used instead of a side panel to keep the first version simple.
 - Completed inspections are stored in extension local storage and used by the content script to annotate matching links with `Checked by Band8`, `Band8: Suspicious`, or `Band8: High Risk` badges.
 
@@ -100,7 +103,17 @@ Suggested mock URLs:
 3. Switch to `Replay inspection`.
 4. Use `Previous`, `Next`, or `Start autoplay` to step through the captured timeline.
 
-### 3. Report to Security
+### 3. Multi-location toggle OFF vs ON
+
+1. Start the backend with `npm run dev:backend`.
+2. Load the unpacked extension from `band8-extension/dist`.
+3. In the popup, leave `Inspect from multiple locations` OFF and inspect a URL.
+4. Confirm the result behaves like a standard single-country inspection with Overview, Replay, and Technical Details.
+5. Inspect another URL with `Inspect from multiple locations` ON.
+6. Confirm the live view shows per-country progress for `US`, `GB`, `JP`, and `AU`.
+7. After completion, open the `Geo Analysis` tab and verify the banner, country cards, final URLs, and any geo-variance reasons.
+
+### 4. Report to Security
 
 1. Complete an inspection with verdict `Suspicious` or `High Risk`.
 2. Click `Report to Security` from the results page.
@@ -109,7 +122,7 @@ Suggested mock URLs:
 
 ## TinyFish step and screenshot assumptions
 
-Band8 currently assumes `GET /v1/runs/:runId` may return a `steps` array containing fields like:
+Band8 currently assumes TinyFish progress or final run payloads may expose step or replay fields like:
 
 - `id`
 - `title` or `name`
@@ -117,7 +130,7 @@ Band8 currently assumes `GET /v1/runs/:runId` may return a `steps` array contain
 - `status`
 - `url`, `page_url`, or `pageUrl`
 - `summary`, `description`, or `observation`
-- `screenshot_url`, `screenshotUrl`, `image_url`, or `imageUrl`
+- `screenshot_url`, `screenshotUrl`, `image_url`, `imageUrl`, `snapshot_url`, or `snapshotUrl`
 - `started_at`, `startedAt`, `completed_at`, `completedAt`, or `finished_at`
 
-If TinyFish omits step screenshots, Band8 generates lightweight SVG replay placeholders so the replay tab still works in the MVP.
+For geo analysis, Band8 uses the first returned step snapshot per country as the country thumbnail. If TinyFish omits step screenshots, Band8 still shows per-country findings, URLs, and status without inventing real page captures. Mock-mode runs still use synthetic replay frames for demo purposes.

@@ -1,16 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { GeoAnalysisTab } from "@/components/GeoAnalysisTab";
 import { ReportCard } from "@/components/ReportCard";
 import { StatusCard } from "@/components/StatusCard";
+import { TechnicalDetailsTab } from "@/components/TechnicalDetailsTab";
 import { createInspection, getInspection, submitSecurityReport } from "@/lib/api";
 import { saveInspectionResult, saveLastSession } from "@/lib/storage";
-import type { InspectionJobResponse } from "@/types";
+import type { InspectionJobResponse, SupportedCountry } from "@/types";
 
 const POLL_INTERVAL_MS = 2_000;
 
-type ResultsTab = "summary" | "replay";
+type ResultsTab = "overview" | "replay" | "geo" | "technical";
 
 function useQueryParams() {
   return useMemo(() => new URLSearchParams(window.location.search), []);
+}
+
+function parseBooleanParam(value: string | null) {
+  return value === "true" || value === "1";
 }
 
 export function ResultsApp() {
@@ -18,11 +24,15 @@ export function ResultsApp() {
   const [job, setJob] = useState<InspectionJobResponse | null>(null);
   const [jobId, setJobId] = useState<string | null>(query.get("jobId"));
   const [submittedUrl] = useState<string>(query.get("url") ?? "");
+  const [requestedMultiLocation] = useState<boolean>(
+    parseBooleanParam(query.get("multiLocation")),
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<ResultsTab>("summary");
+  const [activeTab, setActiveTab] = useState<ResultsTab>("overview");
   const [activeStepIndex, setActiveStepIndex] = useState(0);
   const [autoplay, setAutoplay] = useState(false);
+  const [selectedStreamCountry, setSelectedStreamCountry] = useState<SupportedCountry | null>(null);
   const [reportState, setReportState] = useState<{
     status: "idle" | "submitting" | "success" | "error";
     message: string | null;
@@ -57,7 +67,9 @@ export function ResultsApp() {
         let activeJobId = jobId;
 
         if (!activeJobId && submittedUrl) {
-          const created = await createInspection(submittedUrl);
+          const created = await createInspection(submittedUrl, {
+            multiLocation: requestedMultiLocation,
+          });
           activeJobId = created.jobId;
           setJobId(created.jobId);
           window.history.replaceState(
@@ -66,6 +78,7 @@ export function ResultsApp() {
             `${window.location.pathname}?${new URLSearchParams({
               jobId: created.jobId,
               url: submittedUrl,
+              multiLocation: String(requestedMultiLocation),
             }).toString()}`,
           );
         }
@@ -85,6 +98,7 @@ export function ResultsApp() {
             jobId: nextJob.jobId,
             url: nextJob.report?.normalizedUrl || submittedUrl,
             status: nextJob.status,
+            multiLocation: nextJob.multiLocation,
             updatedAt: new Date().toISOString(),
           });
 
@@ -118,12 +132,32 @@ export function ResultsApp() {
         setLoading(false);
       }
     })();
-  }, [jobId, submittedUrl]);
+  }, [jobId, requestedMultiLocation, submittedUrl]);
 
   useEffect(() => {
     setActiveStepIndex(0);
     setAutoplay(false);
+    setActiveTab("overview");
   }, [job?.jobId]);
+
+  useEffect(() => {
+    const availableStreams =
+      job?.geoResults?.filter((result) => Boolean(result.streamingUrl)) ?? [];
+
+    if (!job?.multiLocation || availableStreams.length === 0) {
+      setSelectedStreamCountry(null);
+      return;
+    }
+
+    if (
+      selectedStreamCountry &&
+      availableStreams.some((result) => result.country === selectedStreamCountry)
+    ) {
+      return;
+    }
+
+    setSelectedStreamCountry(availableStreams[0]?.country ?? null);
+  }, [job?.geoResults, job?.multiLocation, selectedStreamCountry]);
 
   const displayUrl = job?.report?.normalizedUrl || submittedUrl;
   const activeStep = job?.steps[activeStepIndex] ?? null;
@@ -132,6 +166,15 @@ export function ResultsApp() {
     Boolean(job.report) &&
     job.report?.verdict !== "Safe" &&
     !job.reported;
+
+  const availableGeoStreams =
+    job?.geoResults?.filter((result) => Boolean(result.streamingUrl)) ?? [];
+  const activeGeoStream = selectedStreamCountry
+    ? availableGeoStreams.find((result) => result.country === selectedStreamCountry)
+    : availableGeoStreams[0] ?? null;
+  const activeStreamingUrl = job?.multiLocation
+    ? activeGeoStream?.streamingUrl ?? job.streamingUrl
+    : job?.streamingUrl;
 
   async function handleReportToSecurity() {
     if (!jobId) {
@@ -174,6 +217,12 @@ export function ResultsApp() {
         <div>
           <p className="eyebrow">Band8 report</p>
           <h1>Remote link inspection</h1>
+          {job?.multiLocation ? (
+            <p className="muted small">
+              Checking this link from multiple regions to detect cloaking or geo-fenced
+              behavior.
+            </p>
+          ) : null}
         </div>
         {jobId ? <code className="job-pill">{jobId}</code> : null}
       </section>
@@ -190,7 +239,7 @@ export function ResultsApp() {
           <StatusCard
             status={job.status}
             normalizedUrl={displayUrl}
-            streamingUrl={job.streamingUrl}
+            streamingUrl={activeStreamingUrl}
             reported={job.reported}
             error={error}
           />
@@ -200,15 +249,18 @@ export function ResultsApp() {
               <div className="toolbar-row">
                 <div>
                   <p className="eyebrow">Inspection complete</p>
-                  <h2 className="section-title">Inspect → explain → annotate → replay → report</h2>
+                  <h2 className="section-title">
+                    Inspect → explain{job.multiLocation ? " → compare geographies" : ""} → annotate
+                    → replay → report
+                  </h2>
                 </div>
                 <div className="tab-row">
                   <button
-                    className={`tab-button ${activeTab === "summary" ? "tab-active" : ""}`}
-                    onClick={() => setActiveTab("summary")}
+                    className={`tab-button ${activeTab === "overview" ? "tab-active" : ""}`}
+                    onClick={() => setActiveTab("overview")}
                     type="button"
                   >
-                    Verdict
+                    Overview
                   </button>
                   <button
                     className={`tab-button ${activeTab === "replay" ? "tab-active" : ""}`}
@@ -216,6 +268,22 @@ export function ResultsApp() {
                     type="button"
                   >
                     Replay inspection
+                  </button>
+                  {job.multiLocation ? (
+                    <button
+                      className={`tab-button ${activeTab === "geo" ? "tab-active" : ""}`}
+                      onClick={() => setActiveTab("geo")}
+                      type="button"
+                    >
+                      Geo Analysis
+                    </button>
+                  ) : null}
+                  <button
+                    className={`tab-button ${activeTab === "technical" ? "tab-active" : ""}`}
+                    onClick={() => setActiveTab("technical")}
+                    type="button"
+                  >
+                    Technical Details
                   </button>
                 </div>
               </div>
@@ -262,10 +330,46 @@ export function ResultsApp() {
                   and no permission approvals.
                 </p>
               </div>
-              {job.streamingUrl ? (
+
+              {job.multiLocation && job.geoResults?.length ? (
+                <div className="stream-switcher">
+                  <p className="muted small">Checking this link from multiple regions…</p>
+                  <div className="stream-country-row">
+                    {job.geoResults.map((result) => (
+                      <button
+                        key={result.country}
+                        className={`stream-country-button ${
+                          selectedStreamCountry === result.country ? "stream-country-active" : ""
+                        }`}
+                        disabled={!result.streamingUrl}
+                        onClick={() => setSelectedStreamCountry(result.country)}
+                        type="button"
+                      >
+                        {result.country} · {result.status}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="geo-progress-grid">
+                    {job.geoResults.map((result) => (
+                      <article className="subpanel geo-progress-card" key={result.country}>
+                        <div className="detail-row">
+                          <span>{result.country}</span>
+                          <code>{result.status}</code>
+                        </div>
+                        <p className="muted small">
+                          {result.visibleTextSummary ||
+                            "Waiting for this region to finish its read-only inspection."}
+                        </p>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              {activeStreamingUrl ? (
                 <iframe
                   className="stream-frame"
-                  src={job.streamingUrl}
+                  src={activeStreamingUrl}
                   title="TinyFish live stream"
                 />
               ) : (
@@ -276,7 +380,7 @@ export function ResultsApp() {
             </section>
           ) : null}
 
-          {job.report && activeTab === "summary" ? <ReportCard report={job.report} /> : null}
+          {job.report && activeTab === "overview" ? <ReportCard report={job.report} /> : null}
 
           {job.status === "completed" && activeTab === "replay" ? (
             <section className="panel">
@@ -374,10 +478,18 @@ export function ResultsApp() {
               ) : (
                 <div className="stream-placeholder">
                   TinyFish completed the inspection, but this run did not return replay steps or
-                  per-step screenshots. The verdict and findings are still available in the Verdict tab.
+                  per-step screenshots. The verdict and findings are still available in the Overview tab.
                 </div>
               )}
             </section>
+          ) : null}
+
+          {job.status === "completed" && job.multiLocation && activeTab === "geo" && job.geoResults ? (
+            <GeoAnalysisTab geoDiff={job.geoDiff} geoResults={job.geoResults} />
+          ) : null}
+
+          {job.status === "completed" && activeTab === "technical" ? (
+            <TechnicalDetailsTab job={job} />
           ) : null}
         </>
       ) : null}

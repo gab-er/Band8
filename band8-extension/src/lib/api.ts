@@ -14,13 +14,19 @@ async function parseJson<T>(response: Response): Promise<T> {
   return (await response.json()) as T;
 }
 
-export async function createInspection(url: string) {
+export async function createInspection(
+  url: string,
+  options: { multiLocation?: boolean } = {},
+) {
   const response = await fetch(`${API_BASE_URL}/api/inspect`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ url }),
+    body: JSON.stringify({
+      url,
+      multiLocation: options.multiLocation ?? false,
+    }),
   });
 
   return parseJson<CreateInspectionResponse>(response);

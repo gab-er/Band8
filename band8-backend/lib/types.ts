@@ -1,11 +1,15 @@
 export type InspectionStatus = "queued" | "running" | "completed" | "failed";
 
+export type InspectionMode = "standard" | "multi_location";
+
 export type TinyFishRunState =
   | "pending"
   | "running"
   | "completed"
   | "failed"
   | "cancelled";
+
+export type SupportedCountry = "US" | "GB" | "CA" | "DE" | "FR" | "JP" | "AU";
 
 export type RiskVerdict = "Safe" | "Suspicious" | "High Risk";
 
@@ -59,6 +63,34 @@ export type InspectionStep = {
   summary: string;
 };
 
+export type GeoInspectionResult = {
+  country: SupportedCountry;
+  runId: string;
+  status: TinyFishRunState;
+  streamingUrl: string | null;
+  finalUrl: string | null;
+  pageTitle: string | null;
+  visibleTextSummary: string | null;
+  requestedCredentials: boolean;
+  requestedPayment: boolean;
+  requestedPermissions: boolean;
+  requestedDownload: boolean;
+  redirectCount: number;
+  redirectChain: string[];
+  screenshotBase64: string | null;
+  reasons: string[];
+  steps: InspectionStep[];
+  error: string | null;
+};
+
+export type GeoDiffReport = {
+  geoVarianceDetected: boolean;
+  varianceReasons: string[];
+  countriesCompared: SupportedCountry[];
+  suspiciousCountries: SupportedCountry[];
+  comparisonSummary: string;
+};
+
 export type InspectionReport = {
   inputUrl: string;
   normalizedUrl: string;
@@ -78,8 +110,12 @@ export type InspectionJob = {
   normalizedUrl: string;
   finalUrl: string | null;
   status: InspectionStatus;
+  multiLocation: boolean;
+  mode: InspectionMode;
   streamingUrl: string | null;
   steps: InspectionStep[];
+  geoResults: GeoInspectionResult[] | null;
+  geoDiff: GeoDiffReport | null;
   reported: boolean;
   createdAt: string;
   updatedAt: string;
@@ -104,6 +140,12 @@ export type SynthesizedExplanation = {
   confidence: ConfidenceLevel;
   summary: string;
   reasons: string[];
+};
+
+export type SynthesisGeoContext = {
+  multiLocation: boolean;
+  geoResults?: GeoInspectionResult[] | null;
+  geoDiff?: GeoDiffReport | null;
 };
 
 export const DEFAULT_TINYFISH_FINDINGS: TinyFishFindings = {

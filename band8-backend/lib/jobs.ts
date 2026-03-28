@@ -1,4 +1,13 @@
-import type { InspectionJob, InspectionStatus, InspectionStep, TinyFishRunState } from "@/lib/types";
+import type {
+  GeoDiffReport,
+  GeoInspectionResult,
+  InspectionJob,
+  InspectionMode,
+  InspectionStatus,
+  InspectionStep,
+  SupportedCountry,
+  TinyFishRunState,
+} from "@/lib/types";
 
 type JobStore = Map<string, InspectionJob>;
 
@@ -19,15 +28,62 @@ function touchJob(job: InspectionJob): InspectionJob {
   };
 }
 
-export function createJob(inputUrl: string, normalizedUrl: string): InspectionJob {
+function buildInitialGeoResult(country: SupportedCountry): GeoInspectionResult {
+  return {
+    country,
+    runId: "",
+    status: "pending",
+    streamingUrl: null,
+    finalUrl: null,
+    pageTitle: null,
+    visibleTextSummary: null,
+    requestedCredentials: false,
+    requestedPayment: false,
+    requestedPermissions: false,
+    requestedDownload: false,
+    redirectCount: 0,
+    redirectChain: [],
+    screenshotBase64: null,
+    reasons: [],
+    steps: [],
+    error: null,
+  };
+}
+
+function pickStreamingUrl(job: InspectionJob) {
+  if (!job.geoResults?.length) {
+    return job.streamingUrl;
+  }
+
+  return (
+    job.geoResults.find((result) => result.country === "US" && result.streamingUrl)?.streamingUrl ||
+    job.geoResults.find((result) => Boolean(result.streamingUrl))?.streamingUrl ||
+    null
+  );
+}
+
+export function createJob(
+  inputUrl: string,
+  normalizedUrl: string,
+  options: {
+    multiLocation?: boolean;
+    countries?: SupportedCountry[];
+  } = {},
+): InspectionJob {
+  const multiLocation = options.multiLocation ?? false;
+  const mode: InspectionMode = multiLocation ? "multi_location" : "standard";
   const job: InspectionJob = {
     jobId: crypto.randomUUID(),
     inputUrl,
     normalizedUrl,
     finalUrl: null,
     status: "queued",
+    multiLocation,
+    mode,
     streamingUrl: null,
     steps: [],
+    geoResults: multiLocation ? (options.countries ?? []).map(buildInitialGeoResult) : null,
+    geoDiff: null,
     reported: false,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -56,6 +112,10 @@ export function updateJob(
       | "finalUrl"
       | "streamingUrl"
       | "steps"
+      | "multiLocation"
+      | "mode"
+      | "geoResults"
+      | "geoDiff"
       | "reported"
       | "tinyfishRunId"
       | "tinyfishState"
@@ -72,6 +132,8 @@ export function updateJob(
     ...current,
     ...patch,
   });
+
+  next.streamingUrl = pickStreamingUrl(next);
 
   store.set(jobId, next);
   return next;
@@ -101,6 +163,9 @@ export function completeJob(
     report: InspectionJob["report"];
     finalUrl?: string | null;
     steps?: InspectionStep[];
+    geoResults?: GeoInspectionResult[] | null;
+    geoDiff?: GeoDiffReport | null;
+    streamingUrl?: string | null;
   },
 ) {
   return updateJob(jobId, {
@@ -108,6 +173,9 @@ export function completeJob(
     report: payload.report,
     finalUrl: payload.finalUrl ?? payload.report?.finalUrl ?? null,
     steps: payload.steps ?? [],
+    geoResults: payload.geoResults ?? null,
+    geoDiff: payload.geoDiff ?? null,
+    streamingUrl: payload.streamingUrl ?? null,
     error: null,
     tinyfishState: "completed",
   });
@@ -131,4 +199,30 @@ export function listJobs(): InspectionJob[] {
   return Array.from(store.values()).sort(
     (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
   );
+}
+
+export function updateGeoResult(
+  jobId: string,
+  country: SupportedCountry,
+  patch: Partial<GeoInspectionResult>,
+) {
+  const current = store.get(jobId);
+
+  if (!current?.geoResults) {
+    return undefined;
+  }
+
+  const nextGeoResults = current.geoResults.map((result) =>
+    result.country === country ? { ...result, ...patch, country } : result,
+  );
+
+  return updateJob(jobId, {
+    geoResults: nextGeoResults,
+    steps:
+      current.steps.length > 0
+        ? current.steps
+        : nextGeoResults.find((result) => result.country === "US")?.steps ??
+          nextGeoResults.find((result) => result.steps.length > 0)?.steps ??
+          [],
+  });
 }

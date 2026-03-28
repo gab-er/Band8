@@ -1,9 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { MultiLocationToggle } from "@/components/MultiLocationToggle";
 import { createInspection } from "@/lib/api";
 import { getInspectionIndex, getLastSession, saveLastSession } from "@/lib/storage";
 
 export function PopupApp() {
   const [url, setUrl] = useState("");
+  const [multiLocation, setMultiLocation] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastJobId, setLastJobId] = useState<string | null>(null);
@@ -47,12 +49,15 @@ export function PopupApp() {
     setError(null);
 
     try {
-      const created = await createInspection(url);
+      const created = await createInspection(url, {
+        multiLocation,
+      });
 
       await saveLastSession({
         jobId: created.jobId,
         url,
         status: created.status,
+        multiLocation,
         updatedAt: new Date().toISOString(),
       });
 
@@ -63,6 +68,7 @@ export function PopupApp() {
         new URLSearchParams({
           jobId: created.jobId,
           url,
+          multiLocation: String(multiLocation),
         }).toString(),
       );
     } catch (inspectionError) {
@@ -111,6 +117,11 @@ export function PopupApp() {
           value={url}
           onChange={(event) => setUrl(event.target.value)}
           rows={4}
+        />
+        <MultiLocationToggle
+          checked={multiLocation}
+          disabled={loading}
+          onChange={setMultiLocation}
         />
         <button className="primary-button" disabled={loading || !url.trim()} type="submit">
           {loading ? "Starting inspection..." : "Inspect safely"}

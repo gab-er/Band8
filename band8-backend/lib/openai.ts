@@ -1,4 +1,10 @@
-import type { HeuristicFindings, SynthesizedExplanation, TinyFishFindings } from "@/lib/types";
+import type {
+  GeoDiffReport,
+  GeoInspectionResult,
+  HeuristicFindings,
+  SynthesizedExplanation,
+  TinyFishFindings,
+} from "@/lib/types";
 
 type SynthesisPayload = {
   inputUrl: string;
@@ -6,6 +12,9 @@ type SynthesisPayload = {
   finalUrl: string | null;
   heuristics: HeuristicFindings;
   tinyfishFindings: TinyFishFindings;
+  multiLocation: boolean;
+  geoResults?: GeoInspectionResult[] | null;
+  geoDiff?: GeoDiffReport | null;
 };
 
 const RESPONSE_SCHEMA = {
@@ -73,6 +82,11 @@ function buildDeterministicReasons(payload: SynthesisPayload): string[] {
     reasons.push("Urgent or pressure-based language was observed in the page content.");
   }
 
+  if (payload.multiLocation && payload.geoDiff?.geoVarianceDetected) {
+    reasons.push("The page behaved differently across inspected regions, which can indicate cloaking or geo-fenced evasion.");
+    reasons.push(...payload.geoDiff.varianceReasons);
+  }
+
   if (reasons.length === 0) {
     reasons.push("Band8 did not observe strong phishing indicators during this read-only inspection.");
   }
@@ -88,11 +102,17 @@ function scorePayload(payload: SynthesisPayload): number {
   if (payload.tinyfishFindings.requestedPermissions) score += 14;
   if (payload.tinyfishFindings.urgentLanguageIndicators.length > 0) score += 10;
   if (payload.tinyfishFindings.redirectChain.length > 2) score += 8;
+  if (payload.multiLocation && payload.geoDiff?.geoVarianceDetected) score += 12;
+  if (payload.multiLocation && (payload.geoDiff?.suspiciousCountries.length ?? 0) >= 2) score += 8;
 
   return Math.min(score, 100);
 }
 
-function buildFallbackSummary(score: number, reasons: string[]) {
+function buildFallbackSummary(score: number, reasons: string[], payload: SynthesisPayload) {
+  if (payload.multiLocation && payload.geoDiff?.geoVarianceDetected) {
+    return `Band8 observed geo-based variance during the remote inspection. ${reasons[0]}`;
+  }
+
   if (score >= 70) {
     return `Multiple high-confidence phishing indicators were observed. ${reasons[0]}`;
   }
@@ -112,7 +132,7 @@ function fallbackSynthesis(payload: SynthesisPayload): SynthesizedExplanation {
   return {
     verdict: score >= 70 ? "High Risk" : score >= 35 ? "Suspicious" : "Safe",
     confidence: score >= 70 || signalCount >= 4 ? "High" : score >= 35 ? "Medium" : "Low",
-    summary: buildFallbackSummary(score, reasons),
+    summary: buildFallbackSummary(score, reasons, payload),
     reasons,
   };
 }
@@ -177,7 +197,7 @@ export async function synthesizeRiskReport(
               {
                 type: "input_text",
                 text:
-                  "You are a phishing-risk analyst for Band8. Use the structured signals exactly as provided. Never claim certainty when evidence is mixed. Output valid JSON only.",
+                  "You are a phishing-risk analyst for Band8. Use the structured signals exactly as provided. Treat geo-based differences as an evasion signal, not proof by itself. Never claim certainty when evidence is mixed. Output valid JSON only.",
               },
             ],
           },

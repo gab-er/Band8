@@ -3,6 +3,7 @@ import {
   type HeuristicFindings,
   type InspectionStep,
   type InspectionStepStatus,
+  type SupportedCountry,
   type TinyFishFindings,
   type TinyFishRunResult,
   type TinyFishRunState,
@@ -11,6 +12,7 @@ import {
 const POLL_INTERVAL_MS = 1_500;
 const MAX_RUN_DURATION_MS = 5 * 60 * 1000;
 const DEFAULT_TINYFISH_API_BASE_URL = "https://agent.tinyfish.ai";
+const MAX_DEBUG_PREVIEW_LENGTH = 240;
 
 type TinyFishProgress = {
   state: TinyFishRunState;
@@ -23,6 +25,8 @@ type InspectArgs = {
   jobId: string;
   url: string;
   heuristics: HeuristicFindings;
+  countryCode?: SupportedCountry;
+  useStealth?: boolean;
   onProgress?: (progress: TinyFishProgress) => void;
 };
 
@@ -100,6 +104,45 @@ function extractStringArray(value: unknown): string[] {
   return Array.isArray(value)
     ? value.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
     : [];
+}
+
+function isTinyFishDebugEnabled() {
+  return process.env.TINYFISH_DEBUG_LOGS === "true" || process.env.NODE_ENV !== "production";
+}
+
+function previewDebugValue(value: unknown): unknown {
+  if (typeof value === "string") {
+    return value.length > MAX_DEBUG_PREVIEW_LENGTH
+      ? `${value.slice(0, MAX_DEBUG_PREVIEW_LENGTH)}...`
+      : value;
+  }
+
+  if (Array.isArray(value)) {
+    return value.slice(0, 6).map((item) => previewDebugValue(item));
+  }
+
+  if (typeof value === "object" && value) {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .slice(0, 12)
+        .map(([key, entryValue]) => [key, previewDebugValue(entryValue)]),
+    );
+  }
+
+  return value;
+}
+
+function logTinyFishDebug(message: string, payload?: Record<string, unknown>) {
+  if (!isTinyFishDebugEnabled()) {
+    return;
+  }
+
+  if (payload) {
+    console.info(`[Band8][TinyFish] ${message}`, previewDebugValue(payload));
+    return;
+  }
+
+  console.info(`[Band8][TinyFish] ${message}`);
 }
 
 function flattenTinyFishError(error: unknown): string | null {
@@ -578,6 +621,12 @@ async function consumeSSEStream(
   url: string,
   onProgress?: (progress: TinyFishProgress) => void,
 ) {
+  logTinyFishDebug("Opened TinyFish SSE stream", {
+    url,
+    status: response.status,
+    contentType: response.headers.get("content-type"),
+  });
+
   if (!response.body) {
     throw new Error("TinyFish SSE response did not include a body stream.");
   }
@@ -629,6 +678,8 @@ async function consumeSSEStream(
         extractString(event.event) ||
         eventName
       ).toUpperCase();
+      const extractedScreenshotUrl = extractEventScreenshotUrl(event);
+      const extractedPageUrl = extractEventPageUrl(event);
 
       runId = extractEventRunId(event) || runId;
       streamingUrl = extractEventStreamingUrl(event) || streamingUrl;
@@ -653,6 +704,19 @@ async function consumeSSEStream(
         continue;
       }
 
+      logTinyFishDebug("Received TinyFish SSE event", {
+        eventType,
+        runId,
+        state,
+        streamingUrlPresent: Boolean(streamingUrl),
+        pageUrl: extractedPageUrl,
+        screenshotUrl: extractedScreenshotUrl,
+        screenshotPresent: Boolean(extractedScreenshotUrl),
+        stepCount: steps.length,
+        eventKeys: Object.keys(event),
+        rawEvent: event,
+      });
+
       onProgress?.({
         runId,
         state,
@@ -674,6 +738,8 @@ async function consumeSSEStream(
 
 async function startRealTinyFishStream(
   url: string,
+  countryCode: SupportedCountry | undefined,
+  useStealth: boolean | undefined,
   signal: AbortSignal,
   onProgress?: (progress: TinyFishProgress) => void,
 ) {
@@ -694,7 +760,13 @@ async function startRealTinyFishStream(
     body: JSON.stringify({
       url,
       goal: READ_ONLY_GOAL,
-      browser_profile: "stealth",
+      browser_profile: useStealth === false ? undefined : "stealth",
+      proxy_config: countryCode
+        ? {
+            enabled: true,
+            country_code: countryCode,
+          }
+        : undefined,
       api_integration: "band8",
     }),
     cache: "no-store",
@@ -734,12 +806,32 @@ async function getRealTinyFishRun(
   const data = (await response.json()) as Record<string, unknown>;
   const normalizedState = normalizeState(data.status ?? data.state ?? "running");
   const steps = parseTinyFishSteps(data.steps);
+  const screenshotCount = steps.filter((step) => Boolean(step.screenshotUrl)).length;
   const normalizedResult = normalizeTinyFishAutomationResult(
     data.result,
     steps,
     url,
     heuristics,
   );
+
+  logTinyFishDebug("Fetched TinyFish run details", {
+    runId,
+    normalizedState,
+    streamingUrl:
+      extractString(data.streaming_url) || extractString(data.streamingUrl) || null,
+    stepCount: steps.length,
+    screenshotCount,
+    resultKeys:
+      typeof data.result === "object" && data.result
+        ? Object.keys(data.result as Record<string, unknown>)
+        : typeof data.result === "string"
+          ? ["<string-result>"]
+          : [],
+    topLevelKeys: Object.keys(data),
+    rawStepsPreview: Array.isArray(data.steps)
+      ? data.steps.slice(0, 3).map((step) => previewDebugValue(step))
+      : [],
+  });
 
   return {
     runId,
@@ -757,9 +849,10 @@ async function inspectWithMockTinyFish({
   jobId,
   url,
   heuristics,
+  countryCode,
   onProgress,
 }: InspectArgs): Promise<TinyFishRunResult> {
-  const runId = `mock-${jobId}`;
+  const runId = `mock-${countryCode ?? "single"}-${jobId}`;
   const streamingUrl = `${getPublicBaseUrl().replace(/\/$/, "")}/api/stream/${jobId}`;
 
   onProgress?.({
@@ -793,7 +886,13 @@ export async function inspectWithTinyFish(args: InspectArgs): Promise<TinyFishRu
   const timeout = setTimeout(() => controller.abort(), MAX_RUN_DURATION_MS);
 
   try {
-    const streamed = await startRealTinyFishStream(args.url, controller.signal, args.onProgress);
+    const streamed = await startRealTinyFishStream(
+      args.url,
+      args.countryCode,
+      args.useStealth,
+      controller.signal,
+      args.onProgress,
+    );
 
     let finalResult: TinyFishRunResult = {
       runId: streamed.runId,
