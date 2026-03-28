@@ -16,7 +16,7 @@ async function parseJson<T>(response: Response): Promise<T> {
 
 export async function createInspection(
   url: string,
-  options: { multiLocation?: boolean } = {},
+  options: { multiLocation?: boolean; analyzeFlow?: boolean } = {},
 ) {
   const response = await fetch(`${API_BASE_URL}/api/inspect`, {
     method: "POST",
@@ -25,6 +25,7 @@ export async function createInspection(
     },
     body: JSON.stringify({
       url,
+      analyzeFlow: options.analyzeFlow ?? false,
       multiLocation: options.multiLocation ?? false,
     }),
   });

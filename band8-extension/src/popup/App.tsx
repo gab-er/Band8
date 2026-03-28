@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { AnalyzeFlowToggle } from "@/components/AnalyzeFlowToggle";
 import { MultiLocationToggle } from "@/components/MultiLocationToggle";
 import { createInspection } from "@/lib/api";
 import { getInspectionIndex, getLastSession, saveLastSession } from "@/lib/storage";
 
 export function PopupApp() {
   const [url, setUrl] = useState("");
+  const [analyzeFlow, setAnalyzeFlow] = useState(false);
   const [multiLocation, setMultiLocation] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,11 +47,17 @@ export function PopupApp() {
 
   async function handleInspect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (analyzeFlow && multiLocation) {
+      setError("Analyze full flow cannot be combined with multi-location inspection in this MVP.");
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
     try {
       const created = await createInspection(url, {
+        analyzeFlow,
         multiLocation,
       });
 
@@ -57,6 +65,7 @@ export function PopupApp() {
         jobId: created.jobId,
         url,
         status: created.status,
+        analyzeFlow,
         multiLocation,
         updatedAt: new Date().toISOString(),
       });
@@ -68,6 +77,7 @@ export function PopupApp() {
         new URLSearchParams({
           jobId: created.jobId,
           url,
+          analyzeFlow: String(analyzeFlow),
           multiLocation: String(multiLocation),
         }).toString(),
       );
@@ -118,11 +128,21 @@ export function PopupApp() {
           onChange={(event) => setUrl(event.target.value)}
           rows={4}
         />
+        <AnalyzeFlowToggle
+          checked={analyzeFlow}
+          disabled={loading}
+          onChange={setAnalyzeFlow}
+        />
         <MultiLocationToggle
           checked={multiLocation}
           disabled={loading}
           onChange={setMultiLocation}
         />
+        {analyzeFlow && multiLocation ? (
+          <p className="error-callout">
+            Analyze full flow and multi-location inspection are not supported together in this MVP yet.
+          </p>
+        ) : null}
         <button className="primary-button" disabled={loading || !url.trim()} type="submit">
           {loading ? "Starting inspection..." : "Inspect safely"}
         </button>

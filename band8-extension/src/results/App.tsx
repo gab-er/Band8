@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { FlowAnalysisTab } from "@/components/FlowAnalysisTab";
 import { GeoAnalysisTab } from "@/components/GeoAnalysisTab";
 import { ReportCard } from "@/components/ReportCard";
 import { StatusCard } from "@/components/StatusCard";
@@ -9,7 +10,7 @@ import type { InspectionJobResponse, SupportedCountry } from "@/types";
 
 const POLL_INTERVAL_MS = 2_000;
 
-type ResultsTab = "overview" | "replay" | "geo" | "technical";
+type ResultsTab = "overview" | "replay" | "flow" | "geo" | "technical";
 
 function useQueryParams() {
   return useMemo(() => new URLSearchParams(window.location.search), []);
@@ -24,6 +25,9 @@ export function ResultsApp() {
   const [job, setJob] = useState<InspectionJobResponse | null>(null);
   const [jobId, setJobId] = useState<string | null>(query.get("jobId"));
   const [submittedUrl] = useState<string>(query.get("url") ?? "");
+  const [requestedAnalyzeFlow] = useState<boolean>(
+    parseBooleanParam(query.get("analyzeFlow")),
+  );
   const [requestedMultiLocation] = useState<boolean>(
     parseBooleanParam(query.get("multiLocation")),
   );
@@ -31,6 +35,7 @@ export function ResultsApp() {
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ResultsTab>("overview");
   const [activeStepIndex, setActiveStepIndex] = useState(0);
+  const [activeFlowStepIndex, setActiveFlowStepIndex] = useState(0);
   const [autoplay, setAutoplay] = useState(false);
   const [selectedStreamCountry, setSelectedStreamCountry] = useState<SupportedCountry | null>(null);
   const [reportState, setReportState] = useState<{
@@ -68,6 +73,7 @@ export function ResultsApp() {
 
         if (!activeJobId && submittedUrl) {
           const created = await createInspection(submittedUrl, {
+            analyzeFlow: requestedAnalyzeFlow,
             multiLocation: requestedMultiLocation,
           });
           activeJobId = created.jobId;
@@ -78,6 +84,7 @@ export function ResultsApp() {
             `${window.location.pathname}?${new URLSearchParams({
               jobId: created.jobId,
               url: submittedUrl,
+              analyzeFlow: String(requestedAnalyzeFlow),
               multiLocation: String(requestedMultiLocation),
             }).toString()}`,
           );
@@ -98,6 +105,7 @@ export function ResultsApp() {
             jobId: nextJob.jobId,
             url: nextJob.report?.normalizedUrl || submittedUrl,
             status: nextJob.status,
+            analyzeFlow: nextJob.analyzeFlow,
             multiLocation: nextJob.multiLocation,
             updatedAt: new Date().toISOString(),
           });
@@ -132,10 +140,11 @@ export function ResultsApp() {
         setLoading(false);
       }
     })();
-  }, [jobId, requestedMultiLocation, submittedUrl]);
+  }, [jobId, requestedAnalyzeFlow, requestedMultiLocation, submittedUrl]);
 
   useEffect(() => {
     setActiveStepIndex(0);
+    setActiveFlowStepIndex(0);
     setAutoplay(false);
     setActiveTab("overview");
   }, [job?.jobId]);
@@ -217,7 +226,9 @@ export function ResultsApp() {
         <div>
           <p className="eyebrow">Band8 report</p>
           <h1>Remote link inspection</h1>
-          {job?.multiLocation ? (
+          {job?.analyzeFlow ? (
+            <p className="muted small">Following the suspicious flow safely…</p>
+          ) : job?.multiLocation ? (
             <p className="muted small">
               Checking this link from multiple regions to detect cloaking or geo-fenced
               behavior.
@@ -250,7 +261,9 @@ export function ResultsApp() {
                 <div>
                   <p className="eyebrow">Inspection complete</p>
                   <h2 className="section-title">
-                    Inspect → explain{job.multiLocation ? " → compare geographies" : ""} → annotate
+                    Inspect → explain
+                    {job.analyzeFlow ? " → follow journey" : ""}
+                    {job.multiLocation ? " → compare geographies" : ""} → annotate
                     → replay → report
                   </h2>
                 </div>
@@ -269,6 +282,15 @@ export function ResultsApp() {
                   >
                     Replay inspection
                   </button>
+                  {job.analyzeFlow ? (
+                    <button
+                      className={`tab-button ${activeTab === "flow" ? "tab-active" : ""}`}
+                      onClick={() => setActiveTab("flow")}
+                      type="button"
+                    >
+                      Flow Analysis
+                    </button>
+                  ) : null}
                   {job.multiLocation ? (
                     <button
                       className={`tab-button ${activeTab === "geo" ? "tab-active" : ""}`}
@@ -482,6 +504,14 @@ export function ResultsApp() {
                 </div>
               )}
             </section>
+          ) : null}
+
+          {job.status === "completed" && job.analyzeFlow && activeTab === "flow" && job.flowAnalysis ? (
+            <FlowAnalysisTab
+              activeStepIndex={activeFlowStepIndex}
+              flowAnalysis={job.flowAnalysis}
+              onSelectStep={setActiveFlowStepIndex}
+            />
           ) : null}
 
           {job.status === "completed" && job.multiLocation && activeTab === "geo" && job.geoResults ? (

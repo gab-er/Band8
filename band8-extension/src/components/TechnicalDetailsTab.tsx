@@ -34,6 +34,13 @@ export function TechnicalDetailsTab({ job }: TechnicalDetailsTabProps) {
           <pre className="json-block">{JSON.stringify(job.geoResults, null, 2)}</pre>
         </article>
       ) : null}
+
+      {job.flowAnalysis ? (
+        <article className="subpanel">
+          <h3>Flow analysis</h3>
+          <pre className="json-block">{JSON.stringify(job.flowAnalysis, null, 2)}</pre>
+        </article>
+      ) : null}
     </section>
   );
 }

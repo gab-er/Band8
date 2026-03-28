@@ -20,6 +20,7 @@ export async function GET(
   return jsonWithCors({
     jobId: job.jobId,
     status: job.status,
+    analyzeFlow: job.analyzeFlow,
     multiLocation: job.multiLocation,
     mode: job.mode,
     finalUrl: job.finalUrl,
@@ -27,6 +28,7 @@ export async function GET(
     steps: job.steps,
     geoResults: job.geoResults,
     geoDiff: job.geoDiff,
+    flowAnalysis: job.flowAnalysis,
     reported: job.reported,
     report: job.report,
     error: job.error,

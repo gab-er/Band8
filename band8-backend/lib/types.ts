@@ -1,6 +1,6 @@
 export type InspectionStatus = "queued" | "running" | "completed" | "failed";
 
-export type InspectionMode = "standard" | "multi_location";
+export type InspectionMode = "standard" | "multi_location" | "flow_analysis";
 
 export type TinyFishRunState =
   | "pending"
@@ -63,6 +63,53 @@ export type InspectionStep = {
   summary: string;
 };
 
+export type FlowStepType =
+  | "landing"
+  | "redirect"
+  | "verification"
+  | "login"
+  | "registration"
+  | "captcha"
+  | "otp"
+  | "payment"
+  | "success"
+  | "error"
+  | "unknown";
+
+export type StepRiskLevel = "low" | "medium" | "high";
+
+export type FlowStepAnalysis = {
+  index: number;
+  timestamp?: string;
+  action: string;
+  url?: string | null;
+  domain?: string | null;
+  pageTitle?: string | null;
+  visibleTextSummary?: string | null;
+  screenshotBase64?: string | null;
+  stepType: FlowStepType;
+  riskLevel: StepRiskLevel;
+  requestedCredentials: boolean;
+  requestedPayment: boolean;
+  requestedOtp: boolean;
+  requestedPermissions: boolean;
+  requestedDownload: boolean;
+  isHttps?: boolean;
+  brandDomainMismatch?: boolean;
+  reasons: string[];
+};
+
+export type FlowAnalysisReport = {
+  enabled: boolean;
+  stepCount: number;
+  firstSuspiciousStepIndex: number | null;
+  overallRisk: RiskVerdict;
+  summary: string;
+  findings: string[];
+  recommendation?: string | null;
+  steps: FlowStepAnalysis[];
+};
+
 export type GeoInspectionResult = {
   country: SupportedCountry;
   runId: string;
@@ -110,12 +157,14 @@ export type InspectionJob = {
   normalizedUrl: string;
   finalUrl: string | null;
   status: InspectionStatus;
+  analyzeFlow: boolean;
   multiLocation: boolean;
   mode: InspectionMode;
   streamingUrl: string | null;
   steps: InspectionStep[];
   geoResults: GeoInspectionResult[] | null;
   geoDiff: GeoDiffReport | null;
+  flowAnalysis: FlowAnalysisReport | null;
   reported: boolean;
   createdAt: string;
   updatedAt: string;
@@ -146,6 +195,11 @@ export type SynthesisGeoContext = {
   multiLocation: boolean;
   geoResults?: GeoInspectionResult[] | null;
   geoDiff?: GeoDiffReport | null;
+};
+
+export type SynthesisFlowContext = {
+  analyzeFlow: boolean;
+  flowAnalysis?: FlowAnalysisReport | null;
 };
 
 export const DEFAULT_TINYFISH_FINDINGS: TinyFishFindings = {

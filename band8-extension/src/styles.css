@@ -538,6 +538,26 @@ code {
   gap: 18px;
 }
 
+.flow-analysis-shell {
+  display: grid;
+  gap: 18px;
+}
+
+.flow-banner {
+  display: grid;
+  gap: 12px;
+}
+
+.flow-banner-danger {
+  border-color: rgba(188, 71, 56, 0.24);
+  background: rgba(255, 244, 242, 0.94);
+}
+
+.flow-banner-neutral {
+  border-color: rgba(14, 139, 114, 0.24);
+  background: rgba(245, 255, 251, 0.94);
+}
+
 .geo-banner {
   display: grid;
   gap: 12px;
@@ -556,6 +576,57 @@ code {
 .geo-card {
   display: grid;
   gap: 14px;
+}
+
+.flow-layout {
+  margin-top: 18px;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.2fr);
+}
+
+.flow-rail {
+  display: grid;
+  gap: 10px;
+}
+
+.flow-step-card {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  text-align: left;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.flow-step-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.flow-step-card span,
+.flow-step-card em {
+  color: var(--muted);
+}
+
+.flow-step-warning {
+  border-color: rgba(188, 71, 56, 0.28);
+  background: rgba(255, 244, 242, 0.85);
+}
+
+.flow-step-active {
+  border-color: rgba(14, 139, 114, 0.34);
+  box-shadow: 0 0 0 3px rgba(14, 139, 114, 0.08);
+}
+
+.flow-detail {
+  display: grid;
+  gap: 12px;
 }
 
 .geo-card-header {
@@ -619,5 +690,9 @@ code {
   .geo-card-header {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .flow-layout {
+    grid-template-columns: 1fr;
   }
 }

@@ -1,4 +1,5 @@
 import type {
+  FlowAnalysisReport,
   GeoDiffReport,
   GeoInspectionResult,
   InspectionJob,
@@ -66,24 +67,32 @@ export function createJob(
   inputUrl: string,
   normalizedUrl: string,
   options: {
+    analyzeFlow?: boolean;
     multiLocation?: boolean;
     countries?: SupportedCountry[];
   } = {},
 ): InspectionJob {
+  const analyzeFlow = options.analyzeFlow ?? false;
   const multiLocation = options.multiLocation ?? false;
-  const mode: InspectionMode = multiLocation ? "multi_location" : "standard";
+  const mode: InspectionMode = analyzeFlow
+    ? "flow_analysis"
+    : multiLocation
+      ? "multi_location"
+      : "standard";
   const job: InspectionJob = {
     jobId: crypto.randomUUID(),
     inputUrl,
     normalizedUrl,
     finalUrl: null,
     status: "queued",
+    analyzeFlow,
     multiLocation,
     mode,
     streamingUrl: null,
     steps: [],
     geoResults: multiLocation ? (options.countries ?? []).map(buildInitialGeoResult) : null,
     geoDiff: null,
+    flowAnalysis: null,
     reported: false,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -112,10 +121,12 @@ export function updateJob(
       | "finalUrl"
       | "streamingUrl"
       | "steps"
+      | "analyzeFlow"
       | "multiLocation"
       | "mode"
       | "geoResults"
       | "geoDiff"
+      | "flowAnalysis"
       | "reported"
       | "tinyfishRunId"
       | "tinyfishState"
@@ -165,6 +176,7 @@ export function completeJob(
     steps?: InspectionStep[];
     geoResults?: GeoInspectionResult[] | null;
     geoDiff?: GeoDiffReport | null;
+    flowAnalysis?: FlowAnalysisReport | null;
     streamingUrl?: string | null;
   },
 ) {
@@ -175,6 +187,7 @@ export function completeJob(
     steps: payload.steps ?? [],
     geoResults: payload.geoResults ?? null,
     geoDiff: payload.geoDiff ?? null,
+    flowAnalysis: payload.flowAnalysis ?? null,
     streamingUrl: payload.streamingUrl ?? null,
     error: null,
     tinyfishState: "completed",

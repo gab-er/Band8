@@ -13,8 +13,9 @@ Band8 is an MVP Chrome extension plus Next.js backend for safely inspecting susp
 2. The extension creates an inspection job through `POST /api/inspect`.
 3. The backend runs deterministic heuristics, starts a TinyFish remote browser inspection, and exposes a live stream URL while the job is active.
 4. When the optional multi-location toggle is on, Band8 runs the same inspection in parallel through the default TinyFish proxy countries `US`, `GB`, `JP`, and `AU`.
-5. When the run finishes, the backend combines TinyFish findings with heuristics and asks OpenAI for a structured, explainable verdict.
-6. The extension polls `GET /api/inspect/:jobId`, renders the live stream and final report, stores completed inspections locally, labels matching links on pages, and supports replay plus reporting.
+5. When the optional `Analyze full flow` toggle is on, Band8 safely follows a limited suspicious journey in a remote browser and records when the flow becomes risky.
+6. When the run finishes, the backend combines TinyFish findings with heuristics and asks OpenAI for a structured, explainable verdict.
+7. The extension polls `GET /api/inspect/:jobId`, renders the live stream and final report, stores completed inspections locally, labels matching links on pages, and supports replay plus reporting.
 
 ## Local setup
 
@@ -68,6 +69,8 @@ npm run build:extension
 - The job store is intentionally in-memory for the MVP.
 - The TinyFish client now targets TinyFish remote browser automation with `stealth` mode enabled and, for multi-location scans, proxy geographies limited to the supported MVP set: `US`, `GB`, `CA`, `DE`, `FR`, `JP`, `AU`.
 - The multi-location toggle currently uses the default comparison set `US`, `GB`, `JP`, `AU`.
+- Flow Analysis is a separate mode that safely follows up to a limited number of steps in a single remote run.
+- `Analyze full flow` and multi-location inspection are intentionally not supported together in this MVP. The backend returns a friendly error if both are enabled.
 - The extension results page is used instead of a side panel to keep the first version simple.
 - Completed inspections are stored in extension local storage and used by the content script to annotate matching links with `Checked by Band8`, `Band8: Suspicious`, or `Band8: High Risk` badges.
 
@@ -113,7 +116,21 @@ Suggested mock URLs:
 6. Confirm the live view shows per-country progress for `US`, `GB`, `JP`, and `AU`.
 7. After completion, open the `Geo Analysis` tab and verify the banner, country cards, final URLs, and any geo-variance reasons.
 
-### 4. Report to Security
+### 4. Flow analysis OFF vs ON
+
+1. Start the backend with `npm run dev:backend`.
+2. Load the unpacked extension from `band8-extension/dist`.
+3. Inspect a URL with `Analyze full flow` OFF and confirm the normal Overview and Replay behavior still works.
+4. Inspect another URL with `Analyze full flow` ON.
+5. Watch the live TinyFish stream while Band8 follows the suspicious flow safely.
+6. After completion, open the `Flow Analysis` tab and verify:
+   - the summary banner
+   - the first suspicious step marker
+   - per-step screenshots where TinyFish returned them
+   - per-step reasons, URLs, domains, and risk badges
+7. Try enabling both `Analyze full flow` and multi-location together and confirm the UI/backend reject that combination with a friendly MVP message.
+
+### 5. Report to Security
 
 1. Complete an inspection with verdict `Suspicious` or `High Risk`.
 2. Click `Report to Security` from the results page.
@@ -131,6 +148,9 @@ Band8 currently assumes TinyFish progress or final run payloads may expose step 
 - `url`, `page_url`, or `pageUrl`
 - `summary`, `description`, or `observation`
 - `screenshot_url`, `screenshotUrl`, `image_url`, `imageUrl`, `snapshot_url`, or `snapshotUrl`
+- `screenshot_base64`, `screenshotBase64`, `image_base64`, `imageBase64`, `snapshot_base64`, or `snapshotBase64`
 - `started_at`, `startedAt`, `completed_at`, `completedAt`, or `finished_at`
 
 For geo analysis, Band8 uses the first returned step snapshot per country as the country thumbnail. If TinyFish omits step screenshots, Band8 still shows per-country findings, URLs, and status without inventing real page captures. Mock-mode runs still use synthetic replay frames for demo purposes.
+
+For Flow Analysis, Band8 fetches the completed run with `?screenshots=base64` and uses returned step screenshots as the journey evidence. If TinyFish omits screenshots for a step, Band8 still renders the step analysis and reasons without fabricating a real page snapshot.

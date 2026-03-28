@@ -30,6 +30,12 @@ type InspectArgs = {
   onProgress?: (progress: TinyFishProgress) => void;
 };
 
+type TinyFishRunOptions = {
+  goal: string;
+  countryCode?: SupportedCountry;
+  useStealth?: boolean;
+};
+
 const READ_ONLY_GOAL =
   [
     "Open this URL in a remote browser in read-only mode.",
@@ -56,6 +62,35 @@ const READ_ONLY_GOAL =
       2,
     ),
   ].join(" ");
+
+const FLOW_ANALYSIS_GOAL =
+  [
+    "Open this URL in a remote browser in read-only mode.",
+    "Safely follow the primary user flow by clicking obvious continue, next, verify, sign in, or log in buttons where appropriate.",
+    "Stop after at most 5 steps, 6 redirects, or 90 seconds.",
+    "At each step, observe the page URL, title, visible content, whether it requests credentials, OTP codes, payment details, downloads, or browser permissions, and whether the domain changes unexpectedly.",
+    "Do not enter credentials, do not submit sensitive forms, do not enter OTPs, do not download anything, do not approve permissions, and stop as soon as sensitive information is requested.",
+    "Respond with JSON only using this shape:",
+    JSON.stringify(
+      {
+        finalUrl: "string | null",
+        pageTitle: "string",
+        visibleTextSummary: "string",
+        requestedCredentials: false,
+        requestedPayment: false,
+        requestedPermissions: false,
+        hasLoginForm: false,
+        hasPaymentPrompt: false,
+        redirectChain: ["string"],
+        urgentLanguageIndicators: ["string"],
+        suspiciousPermissionPrompts: ["string"],
+      },
+      null,
+      2,
+    ),
+  ].join(" ");
+
+const MAX_FLOW_RUN_DURATION_MS = 90 * 1000;
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -96,6 +131,18 @@ function extractString(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value : null;
 }
 
+function toDataImageUrl(value: string | null) {
+  if (!value) {
+    return null;
+  }
+
+  if (value.startsWith("data:image") || value.startsWith("http://") || value.startsWith("https://")) {
+    return value;
+  }
+
+  return `data:image/png;base64,${value}`;
+}
+
 function extractBoolean(value: unknown): boolean {
   return value === true;
 }
@@ -104,6 +151,33 @@ function extractStringArray(value: unknown): string[] {
   return Array.isArray(value)
     ? value.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
     : [];
+}
+
+function extractScreenshotValue(source: Record<string, unknown>) {
+  const nestedScreenshot =
+    typeof source.screenshot === "object" && source.screenshot
+      ? (source.screenshot as Record<string, unknown>)
+      : null;
+
+  return toDataImageUrl(
+    extractString(source.screenshot_url) ||
+      extractString(source.screenshotUrl) ||
+      extractString(source.screenshot_base64) ||
+      extractString(source.screenshotBase64) ||
+      extractString(source.image_url) ||
+      extractString(source.imageUrl) ||
+      extractString(source.image_base64) ||
+      extractString(source.imageBase64) ||
+      extractString(source.snapshot_url) ||
+      extractString(source.snapshotUrl) ||
+      extractString(source.snapshot_base64) ||
+      extractString(source.snapshotBase64) ||
+      (nestedScreenshot
+        ? extractString(nestedScreenshot.base64) ||
+          extractString(nestedScreenshot.url) ||
+          extractString(nestedScreenshot.data)
+        : null),
+  );
 }
 
 function isTinyFishDebugEnabled() {
@@ -233,14 +307,7 @@ function parseTinyFishSteps(rawSteps: unknown): InspectionStep[] {
       extractString(step.description) ||
       extractString(step.observation) ||
       action;
-    const screenshotUrl =
-      extractString(step.screenshot_url) ||
-      extractString(step.screenshotUrl) ||
-      extractString(step.image_url) ||
-      extractString(step.imageUrl) ||
-      extractString(step.snapshot_url) ||
-      extractString(step.snapshotUrl) ||
-      null;
+    const screenshotUrl = extractScreenshotValue(step);
 
     return {
       id: extractString(step.id) || `step-${index + 1}`,
@@ -304,14 +371,7 @@ function extractEventPageUrl(event: TinyFishSSEEvent) {
 }
 
 function extractEventScreenshotUrl(event: TinyFishSSEEvent) {
-  return (
-    extractString(event.screenshotUrl) ||
-    extractString(event.screenshot_url) ||
-    extractString(event.imageUrl) ||
-    extractString(event.image_url) ||
-    extractString(event.snapshotUrl) ||
-    extractString(event.snapshot_url)
-  );
+  return extractScreenshotValue(event);
 }
 
 function appendProgressStep(
@@ -738,8 +798,7 @@ async function consumeSSEStream(
 
 async function startRealTinyFishStream(
   url: string,
-  countryCode: SupportedCountry | undefined,
-  useStealth: boolean | undefined,
+  options: TinyFishRunOptions,
   signal: AbortSignal,
   onProgress?: (progress: TinyFishProgress) => void,
 ) {
@@ -759,12 +818,12 @@ async function startRealTinyFishStream(
     },
     body: JSON.stringify({
       url,
-      goal: READ_ONLY_GOAL,
-      browser_profile: useStealth === false ? undefined : "stealth",
-      proxy_config: countryCode
+      goal: options.goal,
+      browser_profile: options.useStealth === false ? undefined : "stealth",
+      proxy_config: options.countryCode
         ? {
             enabled: true,
-            country_code: countryCode,
+            country_code: options.countryCode,
           }
         : undefined,
       api_integration: "band8",
@@ -780,10 +839,65 @@ async function startRealTinyFishStream(
   return consumeSSEStream(response, url, onProgress);
 }
 
+async function startRealTinyFishAsyncRun(url: string, options: TinyFishRunOptions) {
+  const baseUrl = getTinyFishApiBaseUrl();
+  const apiKey = process.env.TINYFISH_API_KEY;
+
+  if (!apiKey) {
+    throw new Error("TinyFish API key is not configured.");
+  }
+
+  const response = await fetch(`${baseUrl}/v1/automation/run-async`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-API-Key": apiKey,
+    },
+    body: JSON.stringify({
+      url,
+      goal: options.goal,
+      browser_profile: options.useStealth === false ? undefined : "stealth",
+      proxy_config: options.countryCode
+        ? {
+            enabled: true,
+            country_code: options.countryCode,
+          }
+        : undefined,
+      api_integration: "band8",
+    }),
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error(`TinyFish async run creation failed with ${response.status}.`);
+  }
+
+  const data = (await response.json()) as Record<string, unknown>;
+  const runId =
+    extractString(data.run_id) ||
+    extractString(data.runId) ||
+    extractString(data.id);
+
+  if (!runId) {
+    throw new Error("TinyFish async run did not return a run ID.");
+  }
+
+  logTinyFishDebug("Started TinyFish async run", {
+    runId,
+    url,
+    countryCode: options.countryCode ?? null,
+  });
+
+  return {
+    runId,
+  };
+}
+
 async function getRealTinyFishRun(
   runId: string,
   url: string,
   heuristics: HeuristicFindings,
+  options: { includeScreenshotsBase64?: boolean } = {},
 ): Promise<TinyFishRunResult> {
   const baseUrl = getTinyFishApiBaseUrl();
   const apiKey = process.env.TINYFISH_API_KEY;
@@ -792,7 +906,8 @@ async function getRealTinyFishRun(
     throw new Error("TinyFish API key is not configured.");
   }
 
-  const response = await fetch(`${baseUrl}/v1/runs/${runId}`, {
+  const suffix = options.includeScreenshotsBase64 ? "?screenshots=base64" : "";
+  const response = await fetch(`${baseUrl}/v1/runs/${runId}${suffix}`, {
     headers: {
       "X-API-Key": apiKey,
     },
@@ -877,6 +992,136 @@ async function inspectWithMockTinyFish({
   };
 }
 
+function buildMockFlowSteps(url: string): InspectionStep[] {
+  const parsed = new URL(url);
+  const suspiciousUrl = `https://secure-${parsed.hostname.replace(/\./g, "-")}.top/login`;
+  const successUrl = `${suspiciousUrl}/success`;
+  const steps = [
+    {
+      title: "Landing page",
+      action: "Open suspicious landing page",
+      summary: "The landing page claims the account requires verification before access continues.",
+      url,
+      status: "completed" as InspectionStepStatus,
+    },
+    {
+      title: "Verification interstitial",
+      action: "Click Verify to continue",
+      summary: "A verification screen nudges the visitor to continue the flow.",
+      url: `${url.replace(/\/$/, "")}/verify`,
+      status: "completed" as InspectionStepStatus,
+    },
+    {
+      title: "Credential prompt",
+      action: "Stop when login form appears",
+      summary: "The flow lands on a sign-in page asking for an email address and password on an unrelated domain.",
+      url: suspiciousUrl,
+      status: "completed" as InspectionStepStatus,
+    },
+    {
+      title: "Fake success page",
+      action: "Observe reassuring completion page",
+      summary: "A success screen attempts to reassure the visitor after the credential prompt.",
+      url: successUrl,
+      status: "completed" as InspectionStepStatus,
+    },
+  ];
+
+  return steps.map((step, index) => ({
+    id: `mock-flow-step-${index + 1}`,
+    index,
+    title: step.title,
+    action: step.action,
+    status: step.status,
+    url: step.url,
+    screenshotUrl: buildMockScreenshot(step.title, step.summary, step.status),
+    startedAt: null,
+    completedAt: null,
+    summary: step.summary,
+  }));
+}
+
+async function inspectFlowWithMockTinyFish({
+  jobId,
+  url,
+  heuristics,
+  onProgress,
+}: InspectArgs): Promise<TinyFishRunResult> {
+  const runId = `mock-flow-${jobId}`;
+  const streamingUrl = `${getPublicBaseUrl().replace(/\/$/, "")}/api/stream/${jobId}`;
+  const steps = buildMockFlowSteps(url);
+
+  onProgress?.({
+    runId,
+    state: "running",
+    streamingUrl,
+    steps: steps.slice(0, 1),
+  });
+
+  await sleep(POLL_INTERVAL_MS);
+
+  onProgress?.({
+    runId,
+    state: "running",
+    streamingUrl,
+    steps: steps.slice(0, 3),
+  });
+
+  await sleep(POLL_INTERVAL_MS);
+
+  return {
+    runId,
+    state: "completed",
+    streamingUrl,
+    finalUrl: steps.at(-1)?.url ?? url,
+    findings: {
+      pageTitle: "Fake verification flow",
+      visibleTextSummary:
+        "The flow moved from a benign-looking landing page to a credential prompt on an unrelated domain and then to a reassuring success page.",
+      requestedCredentials: true,
+      requestedPayment: false,
+      requestedPermissions: false,
+      hasLoginForm: true,
+      hasPaymentPrompt: false,
+      redirectChain: steps.map((step) => step.url ?? url).filter((item): item is string => Boolean(item)),
+      urgentLanguageIndicators: ["verify"],
+      suspiciousPermissionPrompts: [],
+    },
+    steps,
+  };
+}
+
+async function pollTinyFishRunUntilTerminal(
+  runId: string,
+  url: string,
+  heuristics: HeuristicFindings,
+  signal: AbortSignal,
+  onProgress?: (progress: TinyFishProgress) => void,
+) {
+  while (!signal.aborted) {
+    const polled = await getRealTinyFishRun(runId, url, heuristics);
+
+    onProgress?.({
+      runId,
+      state: polled.state,
+      streamingUrl: polled.streamingUrl,
+      steps: polled.steps,
+    });
+
+    if (
+      polled.state === "completed" ||
+      polled.state === "failed" ||
+      polled.state === "cancelled"
+    ) {
+      return polled;
+    }
+
+    await sleep(POLL_INTERVAL_MS);
+  }
+
+  throw new DOMException("TinyFish flow poll aborted.", "AbortError");
+}
+
 export async function inspectWithTinyFish(args: InspectArgs): Promise<TinyFishRunResult> {
   if (!process.env.TINYFISH_API_KEY) {
     return inspectWithMockTinyFish(args);
@@ -888,8 +1133,11 @@ export async function inspectWithTinyFish(args: InspectArgs): Promise<TinyFishRu
   try {
     const streamed = await startRealTinyFishStream(
       args.url,
-      args.countryCode,
-      args.useStealth,
+      {
+        goal: READ_ONLY_GOAL,
+        countryCode: args.countryCode,
+        useStealth: args.useStealth,
+      },
       controller.signal,
       args.onProgress,
     );
@@ -964,6 +1212,68 @@ export async function inspectWithTinyFish(args: InspectArgs): Promise<TinyFishRu
         findings: DEFAULT_TINYFISH_FINDINGS,
         steps: [],
         error: `TinyFish inspection timed out after ${Math.floor(MAX_RUN_DURATION_MS / 1000)} seconds.`,
+      };
+    }
+
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export async function inspectFlowWithTinyFish(args: InspectArgs): Promise<TinyFishRunResult> {
+  if (!process.env.TINYFISH_API_KEY) {
+    return inspectFlowWithMockTinyFish(args);
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), MAX_FLOW_RUN_DURATION_MS);
+
+  try {
+    const started = await startRealTinyFishAsyncRun(args.url, {
+      goal: FLOW_ANALYSIS_GOAL,
+      countryCode: args.countryCode,
+      useStealth: args.useStealth,
+    });
+
+    args.onProgress?.({
+      runId: started.runId,
+      state: "pending",
+      streamingUrl: null,
+      steps: [],
+    });
+
+    const terminal = await pollTinyFishRunUntilTerminal(
+      started.runId,
+      args.url,
+      args.heuristics,
+      controller.signal,
+      args.onProgress,
+    );
+
+    try {
+      const withScreenshots = await getRealTinyFishRun(started.runId, args.url, args.heuristics, {
+        includeScreenshotsBase64: true,
+      });
+
+      return {
+        ...withScreenshots,
+        streamingUrl: withScreenshots.streamingUrl || terminal.streamingUrl,
+        error: withScreenshots.error || terminal.error,
+      };
+    } catch {
+      return terminal;
+    }
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      return {
+        runId: "",
+        state: "failed",
+        streamingUrl: null,
+        finalUrl: null,
+        findings: DEFAULT_TINYFISH_FINDINGS,
+        steps: [],
+        error: `TinyFish flow analysis timed out after ${Math.floor(MAX_FLOW_RUN_DURATION_MS / 1000)} seconds.`,
       };
     }
 

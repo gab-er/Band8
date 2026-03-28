@@ -1,3 +1,5 @@
+import { classifyFlowSteps } from "@/lib/flowClassifier";
+import { summarizeFlow } from "@/lib/flowSummary";
 import { DEFAULT_MULTI_LOCATION_COUNTRIES, analyzeGeoVariance } from "@/lib/geoDiff";
 import {
   analyzeUrlHeuristics,
@@ -13,9 +15,10 @@ import {
   updateGeoResult,
   updateJob,
 } from "@/lib/jobs";
-import { synthesizeRiskReport } from "@/lib/openai";
-import { inspectWithTinyFish } from "@/lib/tinyfish";
+import { enhanceFlowNarrative, synthesizeRiskReport } from "@/lib/openai";
+import { inspectFlowWithTinyFish, inspectWithTinyFish } from "@/lib/tinyfish";
 import type {
+  FlowAnalysisReport,
   GeoInspectionResult,
   HeuristicFindings,
   SupportedCountry,
@@ -101,6 +104,56 @@ function toGeoInspectionResult(
   };
 }
 
+function aggregateFlowFindings(
+  baseFindings: TinyFishFindings,
+  flowAnalysis: FlowAnalysisReport,
+  fallbackUrl: string,
+): TinyFishFindings {
+  const flowRedirectChain = flowAnalysis.steps
+    .map((step) => step.url)
+    .filter((value, index, array): value is string => Boolean(value) && array.indexOf(value) === index);
+
+  return {
+    ...baseFindings,
+    pageTitle:
+      flowAnalysis.steps.at(-1)?.pageTitle ||
+      flowAnalysis.steps.at(0)?.pageTitle ||
+      baseFindings.pageTitle,
+    visibleTextSummary:
+      flowAnalysis.steps.at(-1)?.visibleTextSummary ||
+      flowAnalysis.summary ||
+      baseFindings.visibleTextSummary,
+    requestedCredentials:
+      baseFindings.requestedCredentials ||
+      flowAnalysis.steps.some((step) => step.requestedCredentials),
+    requestedPayment:
+      baseFindings.requestedPayment ||
+      flowAnalysis.steps.some((step) => step.requestedPayment),
+    requestedPermissions:
+      baseFindings.requestedPermissions ||
+      flowAnalysis.steps.some((step) => step.requestedPermissions),
+    hasLoginForm:
+      baseFindings.hasLoginForm ||
+      flowAnalysis.steps.some((step) => step.stepType === "login"),
+    hasPaymentPrompt:
+      baseFindings.hasPaymentPrompt ||
+      flowAnalysis.steps.some((step) => step.stepType === "payment"),
+    redirectChain:
+      flowRedirectChain.length > 0
+        ? flowRedirectChain
+        : baseFindings.redirectChain.length > 0
+          ? baseFindings.redirectChain
+          : [fallbackUrl],
+    urgentLanguageIndicators: baseFindings.urgentLanguageIndicators,
+    suspiciousPermissionPrompts:
+      baseFindings.suspiciousPermissionPrompts.length > 0
+        ? baseFindings.suspiciousPermissionPrompts
+        : flowAnalysis.steps.some((step) => step.requestedPermissions)
+          ? ["permission request"]
+          : [],
+  };
+}
+
 async function runStandardInspection(
   jobId: string,
   inputUrl: string,
@@ -142,6 +195,7 @@ async function runStandardInspection(
     finalUrl: tinyfishResult.finalUrl,
     heuristics: mergedHeuristics,
     tinyfishFindings: tinyfishResult.findings,
+    analyzeFlow: false,
     multiLocation: false,
   });
 
@@ -159,6 +213,115 @@ async function runStandardInspection(
       reasons: explanation.reasons,
       heuristics: mergedHeuristics,
       tinyfishFindings: tinyfishResult.findings,
+      timestamp: new Date().toISOString(),
+    },
+  });
+}
+
+async function runFlowAnalysisInspection(
+  jobId: string,
+  inputUrl: string,
+  normalizedUrl: string,
+  initialHeuristics: HeuristicFindings,
+) {
+  const tinyfishResult = await inspectFlowWithTinyFish({
+    jobId,
+    url: normalizedUrl,
+    heuristics: initialHeuristics,
+    useStealth: true,
+    onProgress: ({ runId, state, streamingUrl, steps }) => {
+      markJobRunning(jobId, {
+        tinyfishRunId: runId,
+        tinyfishState: state,
+        streamingUrl,
+        steps,
+      });
+    },
+  });
+
+  if (
+    (tinyfishResult.state === "failed" || tinyfishResult.state === "cancelled") &&
+    tinyfishResult.steps.length === 0
+  ) {
+    failJob(
+      jobId,
+      tinyfishResult.error || "TinyFish flow analysis did not complete successfully.",
+      tinyfishResult.state,
+    );
+    return;
+  }
+
+  const classifiedSteps = classifyFlowSteps({
+    initialUrl: normalizedUrl,
+    heuristics: initialHeuristics,
+    steps: tinyfishResult.steps,
+    tinyfishFindings: tinyfishResult.findings,
+  });
+
+  let flowAnalysis = summarizeFlow(classifiedSteps);
+
+  if (tinyfishResult.state === "failed" || tinyfishResult.state === "cancelled") {
+    flowAnalysis = {
+      ...flowAnalysis,
+      findings: [
+        ...flowAnalysis.findings,
+        "TinyFish stopped the flow early, so this report is based on the partial journey that was safely observed.",
+      ],
+      summary: tinyfishResult.error
+        ? `${flowAnalysis.summary} ${tinyfishResult.error}`
+        : flowAnalysis.summary,
+    };
+  }
+
+  const enhancedFlow = await enhanceFlowNarrative(flowAnalysis, {
+    normalizedUrl,
+    heuristics: initialHeuristics,
+    tinyfishFindings: tinyfishResult.findings,
+  });
+
+  flowAnalysis = {
+    ...flowAnalysis,
+    summary: enhancedFlow.summary,
+    findings: enhancedFlow.findings,
+    recommendation: enhancedFlow.recommendation,
+  };
+
+  const aggregatedFindings = aggregateFlowFindings(
+    tinyfishResult.findings,
+    flowAnalysis,
+    tinyfishResult.finalUrl ?? normalizedUrl,
+  );
+  const mergedHeuristics = mergeHeuristicsWithTinyFish(
+    initialHeuristics,
+    aggregatedFindings,
+  );
+
+  const explanation = await synthesizeRiskReport({
+    inputUrl,
+    normalizedUrl,
+    finalUrl: tinyfishResult.finalUrl,
+    heuristics: mergedHeuristics,
+    tinyfishFindings: aggregatedFindings,
+    analyzeFlow: true,
+    flowAnalysis,
+    multiLocation: false,
+  });
+
+  completeJob(jobId, {
+    finalUrl: tinyfishResult.finalUrl,
+    steps: tinyfishResult.steps,
+    streamingUrl: tinyfishResult.streamingUrl,
+    flowAnalysis,
+    report: {
+      inputUrl,
+      normalizedUrl,
+      finalUrl: tinyfishResult.finalUrl,
+      verdict: explanation.verdict,
+      confidence: explanation.confidence,
+      summary: explanation.summary,
+      reasons: explanation.reasons,
+      heuristics: mergedHeuristics,
+      tinyfishFindings: aggregatedFindings,
       timestamp: new Date().toISOString(),
     },
   });
@@ -256,6 +419,7 @@ async function runMultiLocationInspection(
     finalUrl: primaryOutcome.tinyfishResult.finalUrl,
     heuristics: mergedHeuristics,
     tinyfishFindings: primaryOutcome.tinyfishResult.findings,
+    analyzeFlow: false,
     multiLocation: true,
     geoResults,
     geoDiff,
@@ -297,6 +461,11 @@ export async function runInspectionJob(jobId: string) {
       status: "running",
       error: null,
     });
+
+    if (job.analyzeFlow) {
+      await runFlowAnalysisInspection(jobId, job.inputUrl, normalizedUrl, initialHeuristics);
+      return;
+    }
 
     if (job.multiLocation) {
       const countries =
