@@ -47,13 +47,13 @@ async function sendToSlack(report: SecurityReport) {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      text: `Band8 security report: ${report.verdict} (${report.confidence}) for ${report.normalizedUrl}`,
+      text: `phishCentral security report: ${report.verdict} (${report.confidence}) for ${report.normalizedUrl}`,
       blocks: [
         {
           type: "section",
           text: {
             type: "mrkdwn",
-            text: `*Band8 Report to Security*\n*Verdict:* ${report.verdict}\n*Confidence:* ${report.confidence}\n*URL:* ${report.normalizedUrl}\n*Summary:* ${report.summary}`,
+            text: `*phishCentral Report to Security*\n*Verdict:* ${report.verdict}\n*Confidence:* ${report.confidence}\n*URL:* ${report.normalizedUrl}\n*Summary:* ${report.summary}`,
           },
         },
         {

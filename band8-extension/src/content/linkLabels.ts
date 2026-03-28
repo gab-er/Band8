@@ -1,10 +1,10 @@
 import type { SavedInspectionRecord } from "@/types";
 
-const BADGE_ATTR = "data-band8-badge";
+const BADGE_ATTR = "data-phishcentral-badge";
 const BADGE_LABELS: Record<SavedInspectionRecord["verdict"], string> = {
-  Safe: "Band8: Safe",
-  Suspicious: "Band8: Suspicious",
-  "High Risk": "Band8: High Risk",
+  Safe: "phishCentral: Safe",
+  Suspicious: "phishCentral: Suspicious",
+  "High Risk": "phishCentral: High Risk",
 };
 
 function badgeTone(verdict: SavedInspectionRecord["verdict"]) {

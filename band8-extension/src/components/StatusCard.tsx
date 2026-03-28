@@ -27,11 +27,11 @@ export function StatusCard({
       <div className={`status-badge ${statusTone[status]}`}>{status}</div>
       <h2 className="section-title">Inspection status</h2>
       <p className="muted">
-        {status === "queued" && "Band8 has queued the remote inspection."}
+        {status === "queued" && "phishCentral has queued the remote inspection."}
         {status === "running" &&
-          "Band8 inspected this link safely in a remote browser and is still gathering evidence."}
+          "phishCentral inspected this link safely in a remote browser and is still gathering evidence."}
         {status === "completed" &&
-          "Inspection complete. Band8 generated an explainable verdict and saved it for link annotations."}
+          "Inspection complete. phishCentral generated an explainable verdict and saved it for link annotations."}
         {status === "failed" &&
           "The inspection did not complete. Review the error below before retrying."}
       </p>

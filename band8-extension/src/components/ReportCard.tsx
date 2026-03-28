@@ -24,7 +24,7 @@ export function ReportCard({ report }: ReportCardProps) {
 
       <p className="panel-kicker">
         {report.verdict === "Safe"
-          ? "Band8 inspected this link safely in a remote browser."
+          ? "phishCentral inspected this link safely in a remote browser."
           : "This link looks suspicious because…"}
       </p>
       <p className="summary">{report.summary}</p>

@@ -1,16 +1,16 @@
-const MENU_ID = "band8.inspect-link";
+const MENU_ID = "phishcentral.inspect-link";
 
 async function ensureContextMenu() {
   try {
     chrome.contextMenus.removeAll(() => {
       chrome.contextMenus.create({
         id: MENU_ID,
-        title: "Inspect with Band8",
+        title: "Inspect with phishCentral",
         contexts: ["link"],
       });
     });
   } catch (error) {
-    console.error("Band8 failed to create the context menu", error);
+    console.error("phishCentral failed to create the context menu", error);
   }
 }
 
@@ -37,7 +37,7 @@ chrome.contextMenus.onClicked.addListener((info) => {
 });
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName !== "local" || !changes["band8:inspection-results"]) {
+  if (areaName !== "local" || !changes["phishcentral:inspection-results"]) {
     return;
   }
 
@@ -48,7 +48,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
       }
 
       void chrome.tabs.sendMessage(tab.id, {
-        type: "band8:refresh-badges",
+        type: "phishcentral:refresh-badges",
       }).catch(() => undefined);
     });
   });

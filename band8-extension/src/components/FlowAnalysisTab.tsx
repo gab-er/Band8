@@ -24,7 +24,7 @@ export function FlowAnalysisTab({
           <div>
             <p className="eyebrow">Flow journey</p>
             <h2 className="section-title">
-              Band8 followed the flow in a remote browser without entering real data
+              phishCentral followed the flow in a remote browser without entering real data
             </h2>
           </div>
         </div>

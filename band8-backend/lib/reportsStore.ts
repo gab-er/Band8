@@ -3,13 +3,13 @@ import type { SecurityReport } from "@/lib/types";
 type ReportsStore = SecurityReport[];
 
 declare global {
-  var __band8Reports: ReportsStore | undefined;
+  var __phishcentralReports: ReportsStore | undefined;
 }
 
-const store = globalThis.__band8Reports ?? [];
+const store = globalThis.__phishcentralReports ?? [];
 
-if (!globalThis.__band8Reports) {
-  globalThis.__band8Reports = store;
+if (!globalThis.__phishcentralReports) {
+  globalThis.__phishcentralReports = store;
 }
 
 export function saveReport(report: SecurityReport) {

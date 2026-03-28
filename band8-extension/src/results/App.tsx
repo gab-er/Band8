@@ -204,7 +204,7 @@ export function ResultsApp() {
             ? "Reported to Slack security webhook."
             : result.destination === "already-reported"
               ? "This inspection was already reported."
-              : "Saved to the local Band8 reports log.",
+              : "Saved to the local phishCentral reports log.",
       });
 
       const refreshed = await getInspection(jobId);
@@ -224,7 +224,7 @@ export function ResultsApp() {
     <main className="results-shell">
       <section className="hero-strip">
         <div>
-          <p className="eyebrow">Band8 report</p>
+          <p className="eyebrow">phishCentral report</p>
           <h1>Remote link inspection</h1>
           {job?.analyzeFlow ? (
             <p className="muted small">Following the suspicious flow safely…</p>
@@ -241,7 +241,7 @@ export function ResultsApp() {
       {loading && !job ? (
         <section className="panel">
           <h2 className="section-title">Preparing inspection</h2>
-          <p className="muted">Band8 is creating the job and connecting to TinyFish.</p>
+          <p className="muted">phishCentral is creating the job and connecting to TinyFish.</p>
         </section>
       ) : null}
 
