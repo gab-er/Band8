@@ -62,11 +62,11 @@ function buildSummary(
   overallRisk: RiskVerdict,
 ) {
   if (!steps.length) {
-    return "Band8 could not reconstruct a meaningful user journey from this inspection.";
+    return "phishCentral could not reconstruct a meaningful user journey from this inspection.";
   }
 
   if (firstSuspiciousStepIndex === null) {
-    return "Band8 followed the flow in a remote browser without finding a clearly suspicious step.";
+    return "phishCentral followed the flow in a remote browser without finding a clearly suspicious step.";
   }
 
   const suspiciousStep = steps[firstSuspiciousStepIndex];
@@ -76,7 +76,7 @@ function buildSummary(
     return `The flow became suspicious at step ${firstSuspiciousStepIndex + 1} when it reached a ${suspiciousStep.stepType} step${suspiciousDomain}.`;
   }
 
-  return `The flow begins to look risky at step ${firstSuspiciousStepIndex + 1}, where Band8 observed a ${suspiciousStep.stepType} transition${suspiciousDomain}.`;
+  return `The flow begins to look risky at step ${firstSuspiciousStepIndex + 1}, where phishCentral observed a ${suspiciousStep.stepType} transition${suspiciousDomain}.`;
 }
 
 export function summarizeFlow(steps: FlowStepAnalysis[]): FlowAnalysisReport {

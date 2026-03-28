@@ -30,10 +30,10 @@ export default function HomePage() {
   return (
     <main className="shell">
       <section className="hero">
-        <span className="eyebrow">Band8 MVP Backend</span>
+        <span className="eyebrow">phishCentral MVP Backend</span>
         <h1>Inspect links remotely before users ever open them locally.</h1>
         <p>
-          This Next.js app powers the Band8 browser extension. It validates URLs,
+          This Next.js app powers the phishCentral browser extension. It validates URLs,
           launches a read-only TinyFish automation run, exposes a live inspection
           stream, and produces a hybrid phishing verdict backed by heuristics plus
           OpenAI.
@@ -53,7 +53,7 @@ export default function HomePage() {
         <article className="card">
           <h2>Verdict pipeline</h2>
           <p>
-            Band8 combines deterministic URL heuristics, TinyFish observations, and a
+            phishCentral combines deterministic URL heuristics, TinyFish observations, and a
             structured OpenAI synthesis step to generate explainable reports.
           </p>
         </article>

@@ -21,7 +21,7 @@ type SynthesisPayload = {
 };
 
 const RESPONSE_SCHEMA = {
-  name: "band8_risk_report",
+  name: "phishcentral_risk_report",
   strict: true,
   schema: {
     type: "object",
@@ -50,7 +50,7 @@ const RESPONSE_SCHEMA = {
 } as const;
 
 const FLOW_RESPONSE_SCHEMA = {
-  name: "band8_flow_report",
+  name: "phishcentral_flow_report",
   strict: true,
   schema: {
     type: "object",
@@ -120,7 +120,7 @@ function buildDeterministicReasons(payload: SynthesisPayload): string[] {
   }
 
   if (reasons.length === 0) {
-    reasons.push("Band8 did not observe strong phishing indicators during this read-only inspection.");
+    reasons.push("phishCentral did not observe strong phishing indicators during this read-only inspection.");
   }
 
   return reasons;
@@ -149,7 +149,7 @@ function buildFallbackSummary(score: number, reasons: string[], payload: Synthes
   }
 
   if (payload.multiLocation && payload.geoDiff?.geoVarianceDetected) {
-    return `Band8 observed geo-based variance during the remote inspection. ${reasons[0]}`;
+    return `phishCentral observed geo-based variance during the remote inspection. ${reasons[0]}`;
   }
 
   if (score >= 70) {
@@ -245,7 +245,7 @@ export async function enhanceFlowNarrative(
               {
                 type: "input_text",
                 text:
-                  "You improve Band8's rule-based flow-analysis explanation. Keep the output grounded in the provided step evidence. Output valid JSON only.",
+                  "You improve phishCentral's rule-based flow-analysis explanation. Keep the output grounded in the provided step evidence. Output valid JSON only.",
               },
             ],
           },
@@ -340,7 +340,7 @@ export async function synthesizeRiskReport(
               {
                 type: "input_text",
                 text:
-                  "You are a phishing-risk analyst for Band8. Use the structured signals exactly as provided. Treat geo-based differences as an evasion signal, not proof by itself. Treat multi-step flow progression as one signal that can reveal when a harmless-looking journey becomes a phishing flow. Never claim certainty when evidence is mixed. Output valid JSON only.",
+                  "You are a phishing-risk analyst for phishCentral. Use the structured signals exactly as provided. Treat geo-based differences as an evasion signal, not proof by itself. Treat multi-step flow progression as one signal that can reveal when a harmless-looking journey becomes a phishing flow. Never claim certainty when evidence is mixed. Output valid JSON only.",
               },
             ],
           },

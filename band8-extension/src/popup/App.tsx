@@ -133,7 +133,7 @@ export function PopupApp() {
   return (
     <main className="popup-shell">
       <section className="hero-panel">
-        <p className="eyebrow">Band8</p>
+        <p className="eyebrow">phishCentral</p>
         <h1>Inspect suspicious links safely</h1>
         <p className="muted">
           Run a read-only remote browser session through TinyFish before opening a
@@ -177,7 +177,7 @@ export function PopupApp() {
       <section className="panel compact-panel">
         <h2 className="section-title">Quick access</h2>
         <p className="muted">
-          Right-click any link on the page and choose <strong>Inspect with Band8</strong>.
+          Right-click any link on the page and choose <strong>Inspect with phishCentral</strong>.
         </p>
         <p className="muted small">
           Saved reports: {checkedCount} inspected {checkedCount === 1 ? "link" : "links"}

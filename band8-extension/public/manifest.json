@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Band8",
+  "name": "phishCentral",
   "description": "Inspect suspicious links remotely before opening them locally.",
   "version": "0.1.0",
   "permissions": ["contextMenus", "storage", "tabs"],
@@ -13,7 +13,7 @@
     }
   ],
   "action": {
-    "default_title": "Band8",
+    "default_title": "phishCentral",
     "default_popup": "popup.html"
   },
   "background": {

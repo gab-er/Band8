@@ -13,13 +13,13 @@ import type {
 type JobStore = Map<string, InspectionJob>;
 
 declare global {
-  var __band8Jobs: JobStore | undefined;
+  var __phishcentralJobs: JobStore | undefined;
 }
 
-const store = globalThis.__band8Jobs ?? new Map<string, InspectionJob>();
+const store = globalThis.__phishcentralJobs ?? new Map<string, InspectionJob>();
 
-if (!globalThis.__band8Jobs) {
-  globalThis.__band8Jobs = store;
+if (!globalThis.__phishcentralJobs) {
+  globalThis.__phishcentralJobs = store;
 }
 
 function touchJob(job: InspectionJob): InspectionJob {

@@ -15,7 +15,7 @@ export function GeoDiffBanner({ geoDiff }: GeoDiffBannerProps) {
       </h2>
       <p className="muted">
         {geoDiff?.comparisonSummary ||
-          "Band8 compared the page behavior across the selected TinyFish regions."}
+          "phishCentral compared the page behavior across the selected TinyFish regions."}
       </p>
       {geoDiff?.varianceReasons.length ? (
         <ul className="list compact-list">

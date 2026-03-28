@@ -1,6 +1,6 @@
-# Band8
+# phishCentral
 
-Band8 is an MVP Chrome extension plus Next.js backend for safely inspecting suspicious links in a remote browser before a user opens them locally.
+phishCentral is an MVP Chrome extension plus Next.js backend for safely inspecting suspicious links in a remote browser before a user opens them locally.
 
 ## What is included
 
@@ -9,11 +9,11 @@ Band8 is an MVP Chrome extension plus Next.js backend for safely inspecting susp
 
 ## MVP flow
 
-1. The user pastes a URL into the popup or right-clicks a link and chooses `Inspect with Band8`.
+1. The user pastes a URL into the popup or right-clicks a link and chooses `Inspect with phishCentral`.
 2. The extension creates an inspection job through `POST /api/inspect`.
 3. The backend runs deterministic heuristics, starts a TinyFish remote browser inspection, and exposes a live stream URL while the job is active.
-4. When the optional multi-location toggle is on, Band8 runs the same inspection in parallel through the default TinyFish proxy countries `US`, `GB`, `JP`, and `AU`.
-5. When the optional `Analyze full flow` toggle is on, Band8 safely follows a limited suspicious journey in a remote browser and records when the flow becomes risky.
+4. When the optional multi-location toggle is on, phishCentral runs the same inspection in parallel through the default TinyFish proxy countries `US`, `GB`, `JP`, and `AU`.
+5. When the optional `Analyze full flow` toggle is on, phishCentral safely follows a limited suspicious journey in a remote browser and records when the flow becomes risky.
 6. When the run finishes, the backend combines TinyFish findings with heuristics and asks OpenAI for a structured, explainable verdict.
 7. The extension polls `GET /api/inspect/:jobId`, renders the live stream and final report, stores completed inspections locally, labels matching links on pages, and supports replay plus reporting.
 
@@ -46,23 +46,23 @@ npm run build:extension
 
 5. Load `band8-extension/dist` as an unpacked Chrome extension.
 
-6. After changing the extension code, reload the unpacked extension in Chrome and refresh any tabs you want to annotate with Band8 badges.
+6. After changing the extension code, reload the unpacked extension in Chrome and refresh any tabs you want to annotate with phishCentral badges.
 
 ## Environment
 
 ### Backend
 
-- `OPENAI_API_KEY`: Optional. If absent, Band8 falls back to deterministic explanation synthesis.
+- `OPENAI_API_KEY`: Optional. If absent, phishCentral falls back to deterministic explanation synthesis.
 - `OPENAI_MODEL`: Optional. Defaults to `gpt-4.1-mini`.
 - `TINYFISH_API_BASE_URL`: Optional. Defaults to `https://agent.tinyfish.ai`.
 - `TINYFISH_API_KEY`: Required for live TinyFish calls. Sent in the `X-API-Key` header. If absent, the backend uses a local mock TinyFish adapter for the MVP.
 - `TINYFISH_DEBUG_LOGS`: Optional. Set to `true` to print TinyFish SSE events and parsed replay fields in the backend console while debugging replay issues.
-- `BAND8_PUBLIC_BASE_URL`: Optional. Defaults to `http://localhost:3000` and is used for fallback stream URLs.
-- `SLACK_WEBHOOK_URL`: Optional. If set, `POST /api/report` sends evidence bundles to Slack. If absent, Band8 stores reports in the in-memory demo log exposed by `GET /api/reports`.
+- `PHISHCENTRAL_PUBLIC_BASE_URL`: Optional. Defaults to `http://localhost:3000` and is used for fallback stream URLs.
+- `SLACK_WEBHOOK_URL`: Optional. If set, `POST /api/report` sends evidence bundles to Slack. If absent, phishCentral stores reports in the in-memory demo log exposed by `GET /api/reports`.
 
 ### Extension
 
-- `VITE_BAND8_API_BASE_URL`: Defaults to `http://localhost:3000`.
+- `VITE_PHISHCENTRAL_API_BASE_URL`: Defaults to `http://localhost:3000`.
 
 ## Notes
 
@@ -72,7 +72,7 @@ npm run build:extension
 - Flow Analysis is a separate mode that safely follows up to a limited number of steps in a single remote run.
 - `Analyze full flow` and multi-location inspection are intentionally not supported together in this MVP. The backend returns a friendly error if both are enabled.
 - The extension results page is used instead of a side panel to keep the first version simple.
-- Completed inspections are stored in extension local storage and used by the content script to annotate matching links with `Checked by Band8`, `Band8: Suspicious`, or `Band8: High Risk` badges.
+- Completed inspections are stored in extension local storage and used by the content script to annotate matching links with `Checked by phishCentral`, `phishCentral: Suspicious`, or `phishCentral: High Risk` badges.
 
 ## New APIs
 
@@ -88,9 +88,9 @@ npm run build:extension
 1. Start the backend with `npm run dev:backend`.
 2. Load the unpacked extension from `band8-extension/dist`.
 3. Visit any page with multiple links.
-4. Inspect one of those links in Band8 until it completes.
+4. Inspect one of those links in phishCentral until it completes.
 5. Refresh the page with those links.
-6. Matching links should show a badge like `Checked by Band8` or `Band8: Suspicious`.
+6. Matching links should show a badge like `Checked by phishCentral` or `phishCentral: Suspicious`.
 
 Suggested mock URLs:
 
@@ -122,7 +122,7 @@ Suggested mock URLs:
 2. Load the unpacked extension from `band8-extension/dist`.
 3. Inspect a URL with `Analyze full flow` OFF and confirm the normal Overview and Replay behavior still works.
 4. Inspect another URL with `Analyze full flow` ON.
-5. Watch the live TinyFish stream while Band8 follows the suspicious flow safely.
+5. Watch the live TinyFish stream while phishCentral follows the suspicious flow safely.
 6. After completion, open the `Flow Analysis` tab and verify:
    - the summary banner
    - the first suspicious step marker
@@ -139,7 +139,7 @@ Suggested mock URLs:
 
 ## TinyFish step and screenshot assumptions
 
-Band8 currently assumes TinyFish progress or final run payloads may expose step or replay fields like:
+phishCentral currently assumes TinyFish progress or final run payloads may expose step or replay fields like:
 
 - `id`
 - `title` or `name`
@@ -151,6 +151,6 @@ Band8 currently assumes TinyFish progress or final run payloads may expose step 
 - `screenshot_base64`, `screenshotBase64`, `image_base64`, `imageBase64`, `snapshot_base64`, or `snapshotBase64`
 - `started_at`, `startedAt`, `completed_at`, `completedAt`, or `finished_at`
 
-For geo analysis, Band8 uses the first returned step snapshot per country as the country thumbnail. If TinyFish omits step screenshots, Band8 still shows per-country findings, URLs, and status without inventing real page captures. Mock-mode runs still use synthetic replay frames for demo purposes.
+For geo analysis, phishCentral uses the first returned step snapshot per country as the country thumbnail. If TinyFish omits step screenshots, phishCentral still shows per-country findings, URLs, and status without inventing real page captures. Mock-mode runs still use synthetic replay frames for demo purposes.
 
-For Flow Analysis, Band8 fetches the completed run with `?screenshots=base64` and uses returned step screenshots as the journey evidence. If TinyFish omits screenshots for a step, Band8 still renders the step analysis and reasons without fabricating a real page snapshot.
+For Flow Analysis, phishCentral fetches the completed run with `?screenshots=base64` and uses returned step screenshots as the journey evidence. If TinyFish omits screenshots for a step, phishCentral still renders the step analysis and reasons without fabricating a real page snapshot.

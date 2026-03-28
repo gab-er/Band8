@@ -18,7 +18,7 @@ export async function GET(
   const job = getJob(jobId);
 
   if (!job) {
-    return new NextResponse("<h1>Band8 stream unavailable</h1>", {
+    return new NextResponse("<h1>phishCentral stream unavailable</h1>", {
       status: 404,
       headers: {
         "Content-Type": "text/html; charset=utf-8",

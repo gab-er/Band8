@@ -37,7 +37,7 @@ observer.observe(document.documentElement, {
 });
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName !== "local" || !changes["band8:inspection-results"]) {
+  if (areaName !== "local" || !changes["phishcentral:inspection-results"]) {
     return;
   }
 
@@ -45,7 +45,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 });
 
 chrome.runtime.onMessage.addListener((message) => {
-  if (message?.type === "band8:refresh-badges") {
+  if (message?.type === "phishcentral:refresh-badges") {
     void annotateLinks();
   }
 });

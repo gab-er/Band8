@@ -40,7 +40,7 @@ export function analyzeGeoVariance(results: GeoInspectionResult[]): GeoDiffRepor
       countriesCompared,
       suspiciousCountries: [],
       comparisonSummary:
-        "Band8 needs at least two successful regional inspections before it can compare geo-based behavior.",
+        "phishCentral needs at least two successful regional inspections before it can compare geo-based behavior.",
     };
   }
 

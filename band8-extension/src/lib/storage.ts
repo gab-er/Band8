@@ -6,12 +6,12 @@ import type {
   StoredInspectionSession,
 } from "@/types";
 
-const LAST_SESSION_KEY = "band8:last-session";
-const INSPECTION_RESULTS_KEY = "band8:inspection-results";
+const LAST_SESSION_KEY = "phishcentral:last-session";
+const INSPECTION_RESULTS_KEY = "phishcentral:inspection-results";
 const VERDICT_LABELS: Record<SavedInspectionRecord["verdict"], string> = {
-  Safe: "Band8: Safe",
-  Suspicious: "Band8: Suspicious",
-  "High Risk": "Band8: High Risk",
+  Safe: "phishCentral: Safe",
+  Suspicious: "phishCentral: Suspicious",
+  "High Risk": "phishCentral: High Risk",
 };
 
 export async function saveLastSession(session: StoredInspectionSession) {

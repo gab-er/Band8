@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Band8 Backend",
-  description: "Remote suspicious link inspection backend for the Band8 extension.",
+  title: "phishCentral Backend",
+  description: "Remote suspicious link inspection backend for the phishCentral extension.",
 };
 
 export default function RootLayout({

@@ -97,7 +97,7 @@ function sleep(ms: number) {
 }
 
 function getPublicBaseUrl() {
-  return process.env.BAND8_PUBLIC_BASE_URL || "http://localhost:3000";
+  return process.env.PHISHCENTRAL_PUBLIC_BASE_URL || "http://localhost:3000";
 }
 
 function getTinyFishApiBaseUrl() {
@@ -212,11 +212,11 @@ function logTinyFishDebug(message: string, payload?: Record<string, unknown>) {
   }
 
   if (payload) {
-    console.info(`[Band8][TinyFish] ${message}`, previewDebugValue(payload));
+    console.info(`[phishCentral][TinyFish] ${message}`, previewDebugValue(payload));
     return;
   }
 
-  console.info(`[Band8][TinyFish] ${message}`);
+  console.info(`[phishCentral][TinyFish] ${message}`);
 }
 
 function flattenTinyFishError(error: unknown): string | null {
@@ -261,7 +261,7 @@ function buildMockScreenshot(title: string, summary: string, status: InspectionS
   <text x="70" y="245" fill="#f4f7fb" font-family="Segoe UI, sans-serif" font-size="44" font-weight="700">${escapeSvgText(title)}</text>
   <text x="70" y="310" fill="#b5c3d8" font-family="Segoe UI, sans-serif" font-size="28">${escapeSvgText(summary)}</text>
   <rect x="70" y="364" width="1060" height="290" rx="28" fill="#111a2a" stroke="#2f415f" />
-  <text x="94" y="420" fill="#7dddc5" font-family="Segoe UI, sans-serif" font-size="24">Band8 inspected this link safely in a remote browser</text>
+  <text x="94" y="420" fill="#7dddc5" font-family="Segoe UI, sans-serif" font-size="24">phishCentral inspected this link safely in a remote browser</text>
   <text x="94" y="474" fill="#c0cede" font-family="Segoe UI, sans-serif" font-size="22">Replay placeholder generated for MVP timeline support.</text>
 </svg>`;
 
@@ -642,7 +642,7 @@ function buildMockSteps(
     {
       title: "Open suspicious link",
       action: "Launch TinyFish remote browser",
-      summary: `Band8 opened ${url} in a read-only TinyFish session.`,
+      summary: `phishCentral opened ${url} in a read-only TinyFish session.`,
       url,
       status: "completed" as InspectionStepStatus,
     },
@@ -826,7 +826,7 @@ async function startRealTinyFishStream(
             country_code: options.countryCode,
           }
         : undefined,
-      api_integration: "band8",
+      api_integration: "phishcentral",
     }),
     cache: "no-store",
     signal,
@@ -863,7 +863,7 @@ async function startRealTinyFishAsyncRun(url: string, options: TinyFishRunOption
             country_code: options.countryCode,
           }
         : undefined,
-      api_integration: "band8",
+      api_integration: "phishcentral",
     }),
     cache: "no-store",
   });

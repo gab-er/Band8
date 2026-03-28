@@ -44,26 +44,26 @@ function deriveStepExplanation(step: InspectionStep, index: number) {
   const text = `${normalize(step.title)} ${normalize(step.action)} ${normalize(step.summary)}`;
 
   if (index === 0) {
-    return "Band8 opened the submitted link in a remote TinyFish browser and captured the first impression of the landing page without interacting like a real victim.";
+    return "phishCentral opened the submitted link in a remote TinyFish browser and captured the first impression of the landing page without interacting like a real victim.";
   }
 
   if (text.includes("redirect") || text.includes("destination")) {
-    return "Band8 followed the redirect chain to see where the visitor would really end up and whether the destination changed in a suspicious way.";
+    return "phishCentral followed the redirect chain to see where the visitor would really end up and whether the destination changed in a suspicious way.";
   }
 
   if (text.includes("login") || text.includes("sign in") || text.includes("credential")) {
-    return "Band8 reached a credential step and stopped short of entering any real data. This is where the journey starts resembling a phishing capture flow.";
+    return "phishCentral reached a credential step and stopped short of entering any real data. This is where the journey starts resembling a phishing capture flow.";
   }
 
   if (text.includes("payment") || text.includes("billing") || text.includes("invoice")) {
-    return "Band8 reached a payment-oriented step and recorded the request without entering financial information. That kind of escalation is a strong warning sign.";
+    return "phishCentral reached a payment-oriented step and recorded the request without entering financial information. That kind of escalation is a strong warning sign.";
   }
 
   if (text.includes("permission") || text.includes("notification")) {
-    return "Band8 observed a permission or notification prompt and recorded it as part of the flow without approving access.";
+    return "phishCentral observed a permission or notification prompt and recorded it as part of the flow without approving access.";
   }
 
-  return "Band8 advanced the remote inspection one step further to understand how the visitor journey changed before any sensitive interaction occurred.";
+  return "phishCentral advanced the remote inspection one step further to understand how the visitor journey changed before any sensitive interaction occurred.";
 }
 
 function deriveStepWhyItMatters(step: InspectionStep) {
@@ -85,7 +85,7 @@ function deriveStepWhyItMatters(step: InspectionStep) {
     return "This matters because scam flows frequently try to gain ongoing browser access through notification or permission prompts.";
   }
 
-  return "This matters because each step helps Band8 explain how the suspicious journey evolves, not just where it starts.";
+  return "This matters because each step helps phishCentral explain how the suspicious journey evolves, not just where it starts.";
 }
 
 export function ReplayJourneyTab({
@@ -119,7 +119,7 @@ export function ReplayJourneyTab({
           <h2 className="section-title">Step-by-step journey</h2>
         </div>
         <p className="muted small">
-          Band8 turns the raw replay into a readable user flow instead of depending on fragile page snapshots.
+          phishCentral turns the raw replay into a readable user flow instead of depending on fragile page snapshots.
         </p>
       </div>
 

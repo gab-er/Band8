@@ -21,6 +21,6 @@ export async function register() {
   const tinyFishBaseUrl = maskBaseUrl(process.env.TINYFISH_API_BASE_URL);
 
   console.info(
-    `[Band8] Runtime env check: TINYFISH_API_KEY=${tinyFishKeyLoaded ? "loaded" : "missing"}, TINYFISH_API_BASE_URL=${tinyFishBaseUrl}, OPENAI_API_KEY=${openAiKeyLoaded ? "loaded" : "missing"}`,
+    `[phishCentral] Runtime env check: TINYFISH_API_KEY=${tinyFishKeyLoaded ? "loaded" : "missing"}, TINYFISH_API_BASE_URL=${tinyFishBaseUrl}, OPENAI_API_KEY=${openAiKeyLoaded ? "loaded" : "missing"}`,
   );
 }

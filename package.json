@@ -1,5 +1,5 @@
 {
-  "name": "band8",
+  "name": "phishcentral",
   "version": "0.1.0",
   "private": true,
   "workspaces": [
@@ -7,10 +7,10 @@
     "band8-extension"
   ],
   "scripts": {
-    "dev:backend": "npm run dev --workspace band8-backend",
-    "build:backend": "npm run build --workspace band8-backend",
-    "lint:backend": "npm run lint --workspace band8-backend",
-    "dev:extension": "npm run dev --workspace band8-extension",
-    "build:extension": "npm run build --workspace band8-extension"
+    "dev:backend": "npm run dev --workspace phishcentral-backend",
+    "build:backend": "npm run build --workspace phishcentral-backend",
+    "lint:backend": "npm run lint --workspace phishcentral-backend",
+    "dev:extension": "npm run dev --workspace phishcentral-extension",
+    "build:extension": "npm run build --workspace phishcentral-extension"
   }
 }
