@@ -93,3 +93,17 @@ export async function getInspectionByUrl(url: string) {
   const index = await getInspectionIndex();
   return index[normalizedUrl] ?? null;
 }
+
+export async function listSavedInspectionRecords() {
+  const index = await getInspectionIndex();
+  const records = Object.values(index);
+  const deduped = new Map<string, SavedInspectionRecord>();
+
+  records.forEach((record) => {
+    deduped.set(record.jobId, record);
+  });
+
+  return Array.from(deduped.values()).sort(
+    (left, right) => Date.parse(right.checkedAt) - Date.parse(left.checkedAt),
+  );
+}

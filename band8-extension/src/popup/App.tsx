@@ -2,7 +2,13 @@ import { useEffect, useState, type FormEvent } from "react";
 import { AnalyzeFlowToggle } from "@/components/AnalyzeFlowToggle";
 import { MultiLocationToggle } from "@/components/MultiLocationToggle";
 import { createInspection } from "@/lib/api";
-import { getInspectionIndex, getLastSession, saveLastSession } from "@/lib/storage";
+import {
+  getInspectionIndex,
+  getLastSession,
+  listSavedInspectionRecords,
+  saveLastSession,
+} from "@/lib/storage";
+import type { SavedInspectionRecord } from "@/types";
 
 export function PopupApp() {
   const [url, setUrl] = useState("");
@@ -13,6 +19,7 @@ export function PopupApp() {
   const [lastJobId, setLastJobId] = useState<string | null>(null);
   const [lastUrl, setLastUrl] = useState<string | null>(null);
   const [checkedCount, setCheckedCount] = useState(0);
+  const [recentReports, setRecentReports] = useState<SavedInspectionRecord[]>([]);
 
   useEffect(() => {
     void (async () => {
@@ -30,6 +37,7 @@ export function PopupApp() {
       setCheckedCount(
         new Set(Object.values(inspectionIndex).map((record) => record.normalizedUrl)).size,
       );
+      setRecentReports((await listSavedInspectionRecords()).slice(0, 6));
 
       const activeTabUrl = tabs[0]?.url;
 
@@ -105,6 +113,23 @@ export function PopupApp() {
     );
   }
 
+  async function handleOpenSavedReport(record: SavedInspectionRecord) {
+    await openResultsPage(
+      new URLSearchParams({
+        jobId: record.jobId,
+        url: record.normalizedUrl,
+      }).toString(),
+    );
+  }
+
+  function formatVerdictTone(verdict: SavedInspectionRecord["verdict"]) {
+    return verdict === "High Risk"
+      ? "verdict-high"
+      : verdict === "Suspicious"
+        ? "verdict-suspicious"
+        : "verdict-safe";
+  }
+
   return (
     <main className="popup-shell">
       <section className="hero-panel">
@@ -155,7 +180,7 @@ export function PopupApp() {
           Right-click any link on the page and choose <strong>Inspect with Band8</strong>.
         </p>
         <p className="muted small">
-          Checked by Band8: {checkedCount} stored link {checkedCount === 1 ? "label" : "labels"}
+          Saved reports: {checkedCount} inspected {checkedCount === 1 ? "link" : "links"}
         </p>
         <button
           className="secondary-button"
@@ -165,6 +190,33 @@ export function PopupApp() {
         >
           Open latest report
         </button>
+        {recentReports.length ? (
+          <div className="saved-report-list">
+            {recentReports.map((record) => (
+              <button
+                className="saved-report-item"
+                key={record.jobId}
+                onClick={() => handleOpenSavedReport(record)}
+                type="button"
+              >
+                <div className="saved-report-header">
+                  <span className={`verdict-badge ${formatVerdictTone(record.verdict)}`}>
+                    {record.verdict}
+                  </span>
+                  <span className="saved-report-time">
+                    {new Date(record.checkedAt).toLocaleDateString()}
+                  </span>
+                </div>
+                <strong>{record.normalizedUrl}</strong>
+                <span>{record.summary}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="muted small">
+            Completed reports you save locally will appear here for quick access.
+          </p>
+        )}
       </section>
     </main>
   );

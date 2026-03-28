@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FlowAnalysisTab } from "@/components/FlowAnalysisTab";
 import { GeoAnalysisTab } from "@/components/GeoAnalysisTab";
+import { ReplayJourneyTab } from "@/components/ReplayJourneyTab";
 import { ReportCard } from "@/components/ReportCard";
 import { StatusCard } from "@/components/StatusCard";
 import { TechnicalDetailsTab } from "@/components/TechnicalDetailsTab";
@@ -169,7 +170,6 @@ export function ResultsApp() {
   }, [job?.geoResults, job?.multiLocation, selectedStreamCountry]);
 
   const displayUrl = job?.report?.normalizedUrl || submittedUrl;
-  const activeStep = job?.steps[activeStepIndex] ?? null;
   const canReport =
     job?.status === "completed" &&
     Boolean(job.report) &&
@@ -405,105 +405,17 @@ export function ResultsApp() {
           {job.report && activeTab === "overview" ? <ReportCard report={job.report} /> : null}
 
           {job.status === "completed" && activeTab === "replay" ? (
-            <section className="panel">
-              <div className="stream-header">
-                <div>
-                  <p className="eyebrow">Replay inspection</p>
-                  <h2 className="section-title">Step-by-step timeline</h2>
-                </div>
-                <p className="muted small">
-                  Band8 captured {job.steps.length} replay step{job.steps.length === 1 ? "" : "s"}.
-                </p>
-              </div>
-
-              {activeStep ? (
-                <div className="replay-shell">
-                  <div className="replay-stage">
-                    {activeStep.screenshotUrl ? (
-                      <img
-                        alt={activeStep.title}
-                        className="replay-image"
-                        src={activeStep.screenshotUrl}
-                      />
-                    ) : (
-                      <div className="stream-placeholder">
-                        TinyFish did not return a captured snapshot for this step. The URL and
-                        action details are still shown on the right.
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="replay-sidebar">
-                    <div className="detail-row">
-                      <span>Step</span>
-                      <code>
-                        {activeStepIndex + 1} / {job.steps.length}
-                      </code>
-                    </div>
-                    <div className="detail-row">
-                      <span>Action</span>
-                      <code>{activeStep.action}</code>
-                    </div>
-                    <div className="detail-row">
-                      <span>Status</span>
-                      <code>{activeStep.status}</code>
-                    </div>
-                    {activeStep.url ? (
-                      <div className="detail-row">
-                        <span>Page URL</span>
-                        <code>{activeStep.url}</code>
-                      </div>
-                    ) : null}
-                    <p className="muted block">{activeStep.summary}</p>
-                    <div className="action-row">
-                      <button
-                        className="secondary-button"
-                        disabled={activeStepIndex === 0}
-                        onClick={() => setActiveStepIndex((index) => Math.max(index - 1, 0))}
-                        type="button"
-                      >
-                        Previous
-                      </button>
-                      <button
-                        className="secondary-button"
-                        disabled={activeStepIndex === job.steps.length - 1}
-                        onClick={() =>
-                          setActiveStepIndex((index) => Math.min(index + 1, job.steps.length - 1))
-                        }
-                        type="button"
-                      >
-                        Next
-                      </button>
-                      <button
-                        className="secondary-button"
-                        onClick={() => setAutoplay((current) => !current)}
-                        type="button"
-                      >
-                        {autoplay ? "Pause autoplay" : "Start autoplay"}
-                      </button>
-                    </div>
-                    <div className="timeline-list">
-                      {job.steps.map((step, index) => (
-                        <button
-                          key={step.id}
-                          className={`timeline-item ${index === activeStepIndex ? "timeline-active" : ""}`}
-                          onClick={() => setActiveStepIndex(index)}
-                          type="button"
-                        >
-                          <strong>{step.title}</strong>
-                          <span>{step.summary}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="stream-placeholder">
-                  TinyFish completed the inspection, but this run did not return replay steps or
-                  per-step screenshots. The verdict and findings are still available in the Overview tab.
-                </div>
-              )}
-            </section>
+            <ReplayJourneyTab
+              activeStepIndex={activeStepIndex}
+              autoplay={autoplay}
+              onNext={() =>
+                setActiveStepIndex((index) => Math.min(index + 1, job.steps.length - 1))
+              }
+              onPrevious={() => setActiveStepIndex((index) => Math.max(index - 1, 0))}
+              onSelectStep={setActiveStepIndex}
+              onToggleAutoplay={() => setAutoplay((current) => !current)}
+              steps={job.steps}
+            />
           ) : null}
 
           {job.status === "completed" && job.analyzeFlow && activeTab === "flow" && job.flowAnalysis ? (
