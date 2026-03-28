@@ -1,0 +1,233 @@
+import type { HeuristicFindings, SynthesizedExplanation, TinyFishFindings } from "@/lib/types";
+
+type SynthesisPayload = {
+  inputUrl: string;
+  normalizedUrl: string;
+  finalUrl: string | null;
+  heuristics: HeuristicFindings;
+  tinyfishFindings: TinyFishFindings;
+};
+
+const RESPONSE_SCHEMA = {
+  name: "band8_risk_report",
+  strict: true,
+  schema: {
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      verdict: {
+        type: "string",
+        enum: ["Safe", "Suspicious", "High Risk"],
+      },
+      confidence: {
+        type: "string",
+        enum: ["Low", "Medium", "High"],
+      },
+      summary: {
+        type: "string",
+      },
+      reasons: {
+        type: "array",
+        items: {
+          type: "string",
+        },
+      },
+    },
+    required: ["verdict", "confidence", "summary", "reasons"],
+  },
+} as const;
+
+function buildDeterministicReasons(payload: SynthesisPayload): string[] {
+  const reasons: string[] = [];
+  const { heuristics, tinyfishFindings } = payload;
+
+  if (heuristics.isShortener) {
+    reasons.push("The submitted URL uses a shortening service that obscures the destination.");
+  }
+
+  if (heuristics.hasSuspiciousTld) {
+    reasons.push("The domain uses a TLD that is frequently abused in phishing campaigns.");
+  }
+
+  if (heuristics.brandDomainMismatch) {
+    reasons.push("Brand-like messaging appears inconsistent with the actual destination domain.");
+  }
+
+  if (heuristics.redirectCount > 1) {
+    reasons.push(`The page redirected ${heuristics.redirectCount} times before settling.`);
+  }
+
+  if (tinyfishFindings.requestedCredentials || heuristics.hasLoginForm) {
+    reasons.push("The page asks for credentials or presents a sign-in flow.");
+  }
+
+  if (tinyfishFindings.requestedPayment || heuristics.hasPaymentPrompt) {
+    reasons.push("The page requests payment details or references a financial prompt.");
+  }
+
+  if (tinyfishFindings.requestedPermissions || heuristics.suspiciousPermissions) {
+    reasons.push("The page attempts to obtain browser permissions such as notifications.");
+  }
+
+  if (tinyfishFindings.urgentLanguageIndicators.length > 0 || heuristics.urgencyLanguage) {
+    reasons.push("Urgent or pressure-based language was observed in the page content.");
+  }
+
+  if (reasons.length === 0) {
+    reasons.push("Band8 did not observe strong phishing indicators during this read-only inspection.");
+  }
+
+  return reasons;
+}
+
+function scorePayload(payload: SynthesisPayload): number {
+  let score = payload.heuristics.initialRiskScore;
+
+  if (payload.tinyfishFindings.requestedCredentials) score += 28;
+  if (payload.tinyfishFindings.requestedPayment) score += 28;
+  if (payload.tinyfishFindings.requestedPermissions) score += 14;
+  if (payload.tinyfishFindings.urgentLanguageIndicators.length > 0) score += 10;
+  if (payload.tinyfishFindings.redirectChain.length > 2) score += 8;
+
+  return Math.min(score, 100);
+}
+
+function buildFallbackSummary(score: number, reasons: string[]) {
+  if (score >= 70) {
+    return `Multiple high-confidence phishing indicators were observed. ${reasons[0]}`;
+  }
+
+  if (score >= 35) {
+    return `The inspection surfaced enough warning signs to treat this link cautiously. ${reasons[0]}`;
+  }
+
+  return `The inspection did not uncover strong signs of phishing, but the result remains advisory. ${reasons[0]}`;
+}
+
+function fallbackSynthesis(payload: SynthesisPayload): SynthesizedExplanation {
+  const reasons = buildDeterministicReasons(payload);
+  const score = scorePayload(payload);
+  const signalCount = reasons.length;
+
+  return {
+    verdict: score >= 70 ? "High Risk" : score >= 35 ? "Suspicious" : "Safe",
+    confidence: score >= 70 || signalCount >= 4 ? "High" : score >= 35 ? "Medium" : "Low",
+    summary: buildFallbackSummary(score, reasons),
+    reasons,
+  };
+}
+
+function extractOutputText(data: Record<string, unknown>): string | null {
+  if (typeof data.output_text === "string" && data.output_text.trim()) {
+    return data.output_text;
+  }
+
+  if (!Array.isArray(data.output)) {
+    return null;
+  }
+
+  const fragments = data.output
+    .flatMap((item) => {
+      if (!item || typeof item !== "object" || !Array.isArray((item as { content?: unknown }).content)) {
+        return [];
+      }
+
+      return (item as { content: unknown[] }).content
+        .flatMap((contentItem) => {
+          if (!contentItem || typeof contentItem !== "object") {
+            return [];
+          }
+
+          if (typeof (contentItem as { text?: unknown }).text === "string") {
+            return [(contentItem as { text: string }).text];
+          }
+
+          return [];
+        })
+        .filter(Boolean);
+    })
+    .join("");
+
+  return fragments || null;
+}
+
+export async function synthesizeRiskReport(
+  payload: SynthesisPayload,
+): Promise<SynthesizedExplanation> {
+  const apiKey = process.env.OPENAI_API_KEY;
+
+  if (!apiKey) {
+    return fallbackSynthesis(payload);
+  }
+
+  try {
+    const response = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: process.env.OPENAI_MODEL || "gpt-4.1-mini",
+        temperature: 0,
+        input: [
+          {
+            role: "system",
+            content: [
+              {
+                type: "input_text",
+                text:
+                  "You are a phishing-risk analyst for Band8. Use the structured signals exactly as provided. Never claim certainty when evidence is mixed. Output valid JSON only.",
+              },
+            ],
+          },
+          {
+            role: "user",
+            content: [
+              {
+                type: "input_text",
+                text: JSON.stringify(payload, null, 2),
+              },
+            ],
+          },
+        ],
+        text: {
+          format: {
+            type: "json_schema",
+            ...RESPONSE_SCHEMA,
+          },
+        },
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`OpenAI synthesis failed with ${response.status}.`);
+    }
+
+    const data = (await response.json()) as Record<string, unknown>;
+    const outputText = extractOutputText(data);
+
+    if (!outputText) {
+      throw new Error("OpenAI returned an empty response.");
+    }
+
+    const parsed = JSON.parse(outputText) as SynthesizedExplanation;
+
+    if (
+      !parsed ||
+      !["Safe", "Suspicious", "High Risk"].includes(parsed.verdict) ||
+      !["Low", "Medium", "High"].includes(parsed.confidence) ||
+      typeof parsed.summary !== "string" ||
+      !Array.isArray(parsed.reasons)
+    ) {
+      throw new Error("OpenAI response shape was invalid.");
+    }
+
+    return {
+      ...parsed,
+      reasons: parsed.reasons.filter((reason): reason is string => typeof reason === "string"),
+    };
+  } catch {
+    return fallbackSynthesis(payload);
+  }
+}
