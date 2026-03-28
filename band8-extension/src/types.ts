@@ -1,8 +1,19 @@
 export type InspectionStatus = "queued" | "running" | "completed" | "failed";
 
+export type InspectionMode = "standard" | "multi_location" | "flow_analysis";
+
 export type RiskVerdict = "Safe" | "Suspicious" | "High Risk";
 
 export type ConfidenceLevel = "Low" | "Medium" | "High";
+
+export type SupportedCountry = "US" | "GB" | "CA" | "DE" | "FR" | "JP" | "AU";
+
+export type InspectionStepStatus =
+  | "pending"
+  | "running"
+  | "completed"
+  | "failed"
+  | "cancelled";
 
 export type HeuristicFindings = {
   isShortener: boolean;
@@ -32,6 +43,94 @@ export type TinyFishFindings = {
   suspiciousPermissionPrompts: string[];
 };
 
+export type InspectionStep = {
+  id: string;
+  index: number;
+  title: string;
+  action: string;
+  status: InspectionStepStatus;
+  url: string | null;
+  screenshotUrl: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  summary: string;
+};
+
+export type FlowStepType =
+  | "landing"
+  | "redirect"
+  | "verification"
+  | "login"
+  | "registration"
+  | "captcha"
+  | "otp"
+  | "payment"
+  | "success"
+  | "error"
+  | "unknown";
+
+export type StepRiskLevel = "low" | "medium" | "high";
+
+export type FlowStepAnalysis = {
+  index: number;
+  timestamp?: string;
+  action: string;
+  url?: string | null;
+  domain?: string | null;
+  pageTitle?: string | null;
+  visibleTextSummary?: string | null;
+  screenshotBase64?: string | null;
+  stepType: FlowStepType;
+  riskLevel: StepRiskLevel;
+  requestedCredentials: boolean;
+  requestedPayment: boolean;
+  requestedOtp: boolean;
+  requestedPermissions: boolean;
+  requestedDownload: boolean;
+  isHttps?: boolean;
+  brandDomainMismatch?: boolean;
+  reasons: string[];
+};
+
+export type FlowAnalysisReport = {
+  enabled: boolean;
+  stepCount: number;
+  firstSuspiciousStepIndex: number | null;
+  overallRisk: RiskVerdict;
+  summary: string;
+  findings: string[];
+  recommendation?: string | null;
+  steps: FlowStepAnalysis[];
+};
+
+export type GeoInspectionResult = {
+  country: SupportedCountry;
+  runId: string;
+  status: InspectionStepStatus;
+  streamingUrl: string | null;
+  finalUrl: string | null;
+  pageTitle: string | null;
+  visibleTextSummary: string | null;
+  requestedCredentials: boolean;
+  requestedPayment: boolean;
+  requestedPermissions: boolean;
+  requestedDownload: boolean;
+  redirectCount: number;
+  redirectChain: string[];
+  screenshotBase64: string | null;
+  reasons: string[];
+  steps: InspectionStep[];
+  error: string | null;
+};
+
+export type GeoDiffReport = {
+  geoVarianceDetected: boolean;
+  varianceReasons: string[];
+  countriesCompared: SupportedCountry[];
+  suspiciousCountries: SupportedCountry[];
+  comparisonSummary: string;
+};
+
 export type InspectionReport = {
   inputUrl: string;
   normalizedUrl: string;
@@ -48,7 +147,16 @@ export type InspectionReport = {
 export type InspectionJobResponse = {
   jobId: string;
   status: InspectionStatus;
+  analyzeFlow: boolean;
+  multiLocation: boolean;
+  mode: InspectionMode;
+  finalUrl: string | null;
   streamingUrl: string | null;
+  steps: InspectionStep[];
+  geoResults: GeoInspectionResult[] | null;
+  geoDiff: GeoDiffReport | null;
+  flowAnalysis: FlowAnalysisReport | null;
+  reported: boolean;
   report: InspectionReport | null;
   error: string | null;
 };
@@ -56,11 +164,36 @@ export type InspectionJobResponse = {
 export type CreateInspectionResponse = {
   jobId: string;
   status: InspectionStatus;
+  analyzeFlow: boolean;
+  multiLocation: boolean;
+  mode: InspectionMode;
 };
 
 export type StoredInspectionSession = {
   jobId: string;
   url: string;
   status: InspectionStatus;
+  analyzeFlow?: boolean;
+  multiLocation?: boolean;
   updatedAt: string;
+};
+
+export type SavedInspectionRecord = {
+  jobId: string;
+  normalizedUrl: string;
+  finalUrl: string | null;
+  verdict: RiskVerdict;
+  confidence: ConfidenceLevel;
+  summary: string;
+  checkedAt: string;
+  label: string;
+  aliases: string[];
+};
+
+export type StoredInspectionIndex = Record<string, SavedInspectionRecord>;
+
+export type ReportSubmissionResponse = {
+  success: boolean;
+  destination?: "slack" | "local-store" | "already-reported";
+  error?: string;
 };

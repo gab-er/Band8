@@ -17,10 +17,15 @@ export default defineConfig({
         popup: resolve(__dirname, "popup.html"),
         results: resolve(__dirname, "results.html"),
         background: resolve(__dirname, "src/background/index.ts"),
+        content: resolve(__dirname, "src/content/index.ts"),
       },
       output: {
         entryFileNames: (chunkInfo) =>
-          chunkInfo.name === "background" ? "background.js" : "assets/[name].js",
+          chunkInfo.name === "background"
+            ? "background.js"
+            : chunkInfo.name === "content"
+              ? "content.js"
+              : "assets/[name].js",
         chunkFileNames: "assets/[name].js",
         assetFileNames: "assets/[name][extname]",
       },

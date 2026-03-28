@@ -5,6 +5,13 @@
   "version": "0.1.0",
   "permissions": ["contextMenus", "storage", "tabs"],
   "host_permissions": ["<all_urls>"],
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
   "action": {
     "default_title": "Band8",
     "default_popup": "popup.html"

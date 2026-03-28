@@ -14,6 +14,16 @@ const endpointCards = [
     method: "GET /api/history",
     body: "Returns previous in-memory jobs for demos.",
   },
+  {
+    title: "Report inspection",
+    method: "POST /api/report",
+    body: "Submits a completed suspicious inspection to Slack or the local demo store.",
+  },
+  {
+    title: "View reports",
+    method: "GET /api/reports",
+    body: "Lists locally stored evidence bundles when Slack is not configured.",
+  },
 ];
 
 export default function HomePage() {
@@ -77,6 +87,10 @@ export default function HomePage() {
           <li>
             <code>TINYFISH_API_BASE_URL</code> and <code>TINYFISH_API_KEY</code> enable
             live TinyFish API calls.
+          </li>
+          <li>
+            <code>SLACK_WEBHOOK_URL</code> sends one-click reports to Slack. Without it,
+            reports stay available in the local demo store.
           </li>
           <li>
             Without a TinyFish API key, the app falls back to a deterministic mock
